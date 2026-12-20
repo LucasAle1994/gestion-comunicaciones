@@ -8,6 +8,7 @@ import { User } from '../auth/entities/user.entity';
 import { AuthorizationService } from '../authorization/authorization.service';
 import { CreateActivityDto } from './dto/create-activity.dto';
 import { UpdateActivityDto } from './dto/update-activity.dto';
+import { UpdateActivityOccurrenceDto } from './dto/update-activity-occurrence.dto';
 import { Activity } from './entities/activity.entity';
 import { ActivityStatus } from './enums/activity-status.enum';
 import { ActivityVisibility } from './enums/activity-visibility.enum';
@@ -176,6 +177,41 @@ export class ActivitiesService {
     const complete = await this.repository.findById(saved.id);
     if (!complete) throw new NotFoundException('No se pudo recuperar la actividad actualizada.');
     return this.toView(complete, actorId);
+  }
+
+  async updateOccurrence(
+    activityId: string,
+    occurrenceId: string,
+    dto: UpdateActivityOccurrenceDto,
+    actorId: string,
+  ) {
+    const occurrence = await this.repository.findOccurrence(activityId, occurrenceId);
+    if (!occurrence) throw new NotFoundException('No se encontró la jornada de la actividad.');
+    await this.authorization.assertPermissions(
+      actorId,
+      ['activities.update'],
+      occurrence.activity.department.id,
+    );
+
+    const startsAt = dto.startsAt !== undefined ? new Date(dto.startsAt) : occurrence.startsAt;
+    const endsAt = dto.endsAt !== undefined
+      ? (dto.endsAt ? new Date(dto.endsAt) : null)
+      : occurrence.endsAt;
+    this.assertDateRange(startsAt, endsAt);
+    if (dto.startsAt !== undefined) occurrence.startsAt = startsAt;
+    if (dto.endsAt !== undefined) occurrence.endsAt = endsAt;
+    if (dto.status !== undefined) occurrence.status = dto.status;
+    if (dto.notes !== undefined) occurrence.notes = dto.notes?.trim() || null;
+
+    const saved = await this.repository.saveOccurrence(occurrence);
+    return {
+      id: saved.id,
+      activityId,
+      startsAt: saved.startsAt,
+      endsAt: saved.endsAt,
+      status: saved.status,
+      notes: saved.notes,
+    };
   }
 
   async archive(id: string, actorId: string) {
