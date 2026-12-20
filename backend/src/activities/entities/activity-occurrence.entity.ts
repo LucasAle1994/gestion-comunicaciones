@@ -17,6 +17,7 @@ import { ActivityStatus } from '../enums/activity-status.enum';
 @Index('IDX_activity_occurrences_activity_start', ['activity', 'startsAt'])
 @Index('IDX_activity_occurrences_status_start', ['status', 'startsAt'])
 @Check('CK_activity_occurrences_date_range', '"ends_at" IS NULL OR "ends_at" > "starts_at"')
+@Check('CK_activity_occurrences_status', '"status" IN (\'planned\', \'confirmed\', \'completed\', \'cancelled\')')
 export class ActivityOccurrence {
   @PrimaryColumn('uuid')
   @ApiProperty({ description: 'Identificador de la jornada.' })
