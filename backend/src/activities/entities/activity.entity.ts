@@ -9,11 +9,13 @@ import {
   ManyToOne,
   PrimaryColumn,
   UpdateDateColumn,
+  OneToMany,
 } from 'typeorm';
 import { User } from '../../auth/entities/user.entity';
 import { Department } from '../../authorization/entities/department.entity';
 import { ActivityStatus } from '../enums/activity-status.enum';
 import { ActivityVisibility } from '../enums/activity-visibility.enum';
+import { ActivityOccurrence } from './activity-occurrence.entity';
 
 @Entity({ name: 'activities' })
 @Index('IDX_activities_department_start', ['department', 'startAt'])
@@ -77,6 +79,10 @@ export class Activity {
   @Column({ name: 'internal_notes', type: 'text', nullable: true })
   @ApiProperty({ description: 'Internal Notes.', nullable: true })
   internalNotes!: string | null;
+
+  @OneToMany(() => ActivityOccurrence, (occurrence) => occurrence.activity)
+  @ApiProperty({ type: () => [ActivityOccurrence], description: 'Jornadas de la actividad.' })
+  occurrences!: ActivityOccurrence[];
 
   @Column({ name: 'archived_at', type: 'timestamptz', nullable: true })
   @ApiProperty({ description: 'Archived At.', nullable: true })
