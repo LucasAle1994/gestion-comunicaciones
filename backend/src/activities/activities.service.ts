@@ -86,7 +86,22 @@ export class ActivitiesService {
       department.id,
     );
 
-    const { startAt, endAt } = this.parseAndValidateDates(dto.startAt, dto.endAt);
+    const occurrenceInputs = dto.occurrences?.length
+      ? dto.occurrences
+      : [{ startsAt: dto.startAt, endsAt: dto.endAt }];
+    const occurrences = occurrenceInputs.map((item) => {
+      const startsAt = new Date(item.startsAt);
+      const endsAt = item.endsAt ? new Date(item.endsAt) : null;
+      this.assertDateRange(startsAt, endsAt);
+      return { startsAt, endsAt, status: item.status ?? ActivityStatus.PLANNED, notes: item.notes?.trim() || null };
+    });
+    const uniqueStarts = new Set(occurrences.map((item) => item.startsAt.getTime()));
+    if (uniqueStarts.size !== occurrences.length) {
+      throw new BadRequestException('No puede haber dos jornadas con el mismo horario de inicio.');
+    }
+    occurrences.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+    const startAt = occurrences[0].startsAt;
+    const endAt = occurrences[0].endsAt;
     const responsible = dto.responsibleUserId
       ? await this.repository.findActiveUser(dto.responsibleUserId)
       : null;
@@ -111,7 +126,7 @@ export class ActivitiesService {
       archivedAt: null,
     });
 
-    const saved = await this.repository.save(activity);
+    const saved = await this.repository.saveWithOccurrences(activity, occurrences);
     const complete = await this.repository.findById(saved.id);
     if (!complete) throw new NotFoundException('No se pudo recuperar la actividad creada.');
     return this.toView(complete, actorId);
@@ -233,6 +248,13 @@ export class ActivitiesService {
       category: activity.category,
       startAt: activity.startAt,
       endAt: activity.endAt,
+      occurrences: (activity.occurrences ?? []).map((occurrence) => ({
+        id: occurrence.id,
+        startsAt: occurrence.startsAt,
+        endsAt: occurrence.endsAt,
+        status: occurrence.status,
+        notes: occurrence.notes,
+      })),
       location: activity.location,
       visibility: activity.visibility,
       status: activity.status,
