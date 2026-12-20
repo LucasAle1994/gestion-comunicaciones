@@ -19,7 +19,7 @@ export class ActivitiesRepository {
   list(): Promise<Activity[]> {
     return this.activities.find({
       where: { archivedAt: IsNull() },
-      relations: { department: true, createdBy: true, responsible: true },
+      relations: { department: true, createdBy: true, responsible: true, occurrences: true },
       order: { startAt: 'ASC', createdAt: 'DESC' },
     });
   }
