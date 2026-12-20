@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { User } from '../auth/entities/user.entity';
+import { ActivityOccurrence } from '../activities/entities/activity-occurrence.entity';
 import { AuthorizationService } from '../authorization/authorization.service';
 import { CreateCalendarEventDto } from './dto/create-calendar-event.dto';
 import { CreateCalendarReminderDto } from './dto/create-calendar-reminder.dto';
@@ -22,12 +23,27 @@ export class CalendarService {
   ) {}
 
   async listEvents(actorId: string) {
-    const events = await this.repository.listEvents();
-    const visible: CalendarEvent[] = [];
+    const [events, occurrences] = await Promise.all([
+      this.repository.listEvents(),
+      this.repository.listActivityOccurrences(),
+    ]);
+    const visibleEvents: CalendarEvent[] = [];
     for (const event of events) {
-      if (await this.canReadEvent(event, actorId)) visible.push(event);
+      // Activity dates now come from their occurrences, not manually linked calendar rows.
+      if (!event.activity && await this.canReadEvent(event, actorId)) visibleEvents.push(event);
     }
-    return visible.map((event) => this.toEventView(event));
+    const visibleOccurrences: ActivityOccurrence[] = [];
+    for (const occurrence of occurrences) {
+      if (await this.authorization.hasPermissions(
+        actorId,
+        ['calendar.read'],
+        occurrence.activity.department.id,
+      )) visibleOccurrences.push(occurrence);
+    }
+    return [
+      ...visibleEvents.map((event) => this.toEventView(event)),
+      ...visibleOccurrences.map((occurrence) => this.toOccurrenceView(occurrence)),
+    ].sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
   }
 
   async getEvent(id: string, actorId: string) {
@@ -224,6 +240,31 @@ export class CalendarService {
     reminder.cancelledAt = new Date();
     await this.repository.saveReminder(reminder);
     return { id: reminder.id, cancelled: true };
+  }
+
+  private toOccurrenceView(occurrence: ActivityOccurrence) {
+    const activity = occurrence.activity;
+    return {
+      id: occurrence.id,
+      title: activity.title,
+      description: activity.description,
+      startsAt: occurrence.startsAt,
+      endsAt: occurrence.endsAt,
+      allDay: false,
+      location: activity.location,
+      category: activity.category,
+      status: occurrence.status,
+      source: {
+        type: 'activity',
+        id: activity.id,
+        occurrenceId: occurrence.id,
+        title: activity.title,
+        department: { id: activity.department.id, name: activity.department.name },
+      },
+      createdBy: { id: activity.createdBy.id, displayName: activity.createdBy.displayName },
+      createdAt: occurrence.createdAt,
+      updatedAt: occurrence.updatedAt,
+    };
   }
 
   private async canReadEvent(event: CalendarEvent, actorId: string): Promise<boolean> {
