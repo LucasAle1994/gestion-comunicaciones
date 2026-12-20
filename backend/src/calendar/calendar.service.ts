@@ -43,7 +43,7 @@ export class CalendarService {
     return [
       ...visibleEvents.map((event) => this.toEventView(event)),
       ...visibleOccurrences.map((occurrence) => this.toOccurrenceView(occurrence)),
-    ].sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
+    ].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   }
 
   async getEvent(id: string, actorId: string) {
