@@ -4,6 +4,7 @@ import { IsNull, Repository } from 'typeorm';
 import { User } from '../../auth/entities/user.entity';
 import { Department } from '../../authorization/entities/department.entity';
 import { Activity } from '../entities/activity.entity';
+import { ActivityOccurrence } from '../entities/activity-occurrence.entity';
 
 @Injectable()
 export class ActivitiesRepository {
@@ -27,7 +28,7 @@ export class ActivitiesRepository {
   findById(id: string): Promise<Activity | null> {
     return this.activities.findOne({
       where: { id, archivedAt: IsNull() },
-      relations: { department: true, createdBy: true, responsible: true },
+      relations: { department: true, createdBy: true, responsible: true, occurrences: true },
     });
   }
 
@@ -41,6 +42,25 @@ export class ActivitiesRepository {
 
   findActiveUser(id: string): Promise<User | null> {
     return this.users.findOne({ where: { id, isActive: true } });
+  }
+
+  async saveWithOccurrences(
+    activity: Activity,
+    occurrenceInputs: Array<{
+      startsAt: Date;
+      endsAt: Date | null;
+      status: ActivityOccurrence['status'];
+      notes: string | null;
+    }>,
+  ): Promise<Activity> {
+    await this.activities.manager.transaction(async (manager) => {
+      await manager.save(Activity, activity);
+      const occurrences = occurrenceInputs.map((input) =>
+        manager.create(ActivityOccurrence, { ...input, activity }),
+      );
+      await manager.save(ActivityOccurrence, occurrences);
+    });
+    return activity;
   }
 
   save(activity: Activity): Promise<Activity> {
