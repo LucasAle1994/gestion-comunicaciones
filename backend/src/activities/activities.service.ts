@@ -9,7 +9,9 @@ import { AuthorizationService } from '../authorization/authorization.service';
 import { CreateActivityDto } from './dto/create-activity.dto';
 import { UpdateActivityDto } from './dto/update-activity.dto';
 import { UpdateActivityOccurrenceDto } from './dto/update-activity-occurrence.dto';
+import { CreateActivityOccurrenceDto } from './dto/create-activity-occurrence.dto';
 import { Activity } from './entities/activity.entity';
+import { ActivityOccurrence } from './entities/activity-occurrence.entity';
 import { ActivityStatus } from './enums/activity-status.enum';
 import { ActivityVisibility } from './enums/activity-visibility.enum';
 import { ActivitiesRepository } from './repositories/activities.repository';
@@ -185,6 +187,36 @@ export class ActivitiesService {
     const complete = await this.repository.findById(saved.id);
     if (!complete) throw new NotFoundException('No se pudo recuperar la actividad actualizada.');
     return this.toView(complete, actorId);
+  }
+
+  async addOccurrence(
+    activityId: string,
+    dto: CreateActivityOccurrenceDto,
+    actorId: string,
+  ) {
+    const activity = await this.repository.findById(activityId);
+    if (!activity) throw new NotFoundException('No se encontró la actividad.');
+    await this.authorization.assertPermissions(
+      actorId,
+      ['activities.update'],
+      activity.department.id,
+    );
+    const startsAt = new Date(dto.startsAt);
+    const endsAt = dto.endsAt ? new Date(dto.endsAt) : null;
+    this.assertDateRange(startsAt, endsAt);
+    if (activity.occurrences.some((item) => item.startsAt.getTime() === startsAt.getTime())) {
+      throw new BadRequestException('Ya existe una jornada con ese horario de inicio.');
+    }
+    const occurrence = Object.assign(new ActivityOccurrence(), {
+      id: randomUUID(),
+      activity,
+      startsAt,
+      endsAt,
+      status: dto.status ?? ActivityStatus.PLANNED,
+      notes: dto.notes?.trim() || null,
+    });
+    const saved = await this.repository.saveOccurrence(occurrence);
+    return { id: saved.id, activityId, startsAt: saved.startsAt, endsAt: saved.endsAt, status: saved.status, notes: saved.notes };
   }
 
   async updateOccurrence(
