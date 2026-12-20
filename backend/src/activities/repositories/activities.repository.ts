@@ -63,6 +63,17 @@ export class ActivitiesRepository {
     return activity;
   }
 
+  findOccurrence(activityId: string, occurrenceId: string): Promise<ActivityOccurrence | null> {
+    return this.activities.manager.getRepository(ActivityOccurrence).findOne({
+      where: { id: occurrenceId, activity: { id: activityId } },
+      relations: { activity: { department: true } },
+    });
+  }
+
+  saveOccurrence(occurrence: ActivityOccurrence): Promise<ActivityOccurrence> {
+    return this.activities.manager.getRepository(ActivityOccurrence).save(occurrence);
+  }
+
   save(activity: Activity): Promise<Activity> {
     return this.activities.save(activity);
   }
