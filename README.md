@@ -1,2 +1,2 @@
-# Web-iglesia-adventista-Tucum-n-centro
-Web institucional para la Iglesia Adventista de Tucumán centro
+# Gestion-comuncaciones
+App de gestion de solicitudes para el departamento de comunicaciones de la Iglesia Adventista de Tucumán centro.
