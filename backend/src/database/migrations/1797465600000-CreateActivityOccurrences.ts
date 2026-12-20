@@ -43,6 +43,17 @@ export class CreateActivityOccurrences1797465600000 implements MigrationInterfac
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`
+      UPDATE "activities" AS activity
+      SET "start_at" = occurrence."starts_at",
+          "end_at" = occurrence."ends_at"
+      FROM (
+        SELECT DISTINCT ON ("activity_id") "activity_id", "starts_at", "ends_at"
+        FROM "activity_occurrences"
+        ORDER BY "activity_id", "starts_at" ASC
+      ) AS occurrence
+      WHERE activity."id" = occurrence."activity_id"
+    `);
     await queryRunner.query('DROP TABLE "activity_occurrences"');
   }
 }
