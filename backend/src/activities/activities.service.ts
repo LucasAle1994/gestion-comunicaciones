@@ -89,7 +89,7 @@ export class ActivitiesService {
 
     const occurrenceInputs = dto.occurrences?.length
       ? dto.occurrences
-      : [{ startsAt: dto.startAt, endsAt: dto.endAt }];
+      : [{ startsAt: dto.startAt, endsAt: dto.endAt, status: ActivityStatus.PLANNED, notes: undefined }];
     const occurrences = occurrenceInputs.map((item) => {
       const startsAt = new Date(item.startsAt);
       const endsAt = item.endsAt ? new Date(item.endsAt) : null;
@@ -174,6 +174,14 @@ export class ActivitiesService {
     }
 
     const saved = await this.repository.save(activity);
+    if ((dto.startAt !== undefined || dto.endAt !== undefined) && activity.occurrences?.length) {
+      const firstOccurrence = [...activity.occurrences].sort(
+        (a, b) => a.startsAt.getTime() - b.startsAt.getTime(),
+      )[0];
+      firstOccurrence.startsAt = activity.startAt;
+      firstOccurrence.endsAt = activity.endAt;
+      await this.repository.saveOccurrence(firstOccurrence);
+    }
     const complete = await this.repository.findById(saved.id);
     if (!complete) throw new NotFoundException('No se pudo recuperar la actividad actualizada.');
     return this.toView(complete, actorId);
