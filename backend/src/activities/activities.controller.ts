@@ -23,6 +23,7 @@ import { ActivitiesService } from './activities.service';
 import { CreateActivityDto } from './dto/create-activity.dto';
 import { UpdateActivityDto } from './dto/update-activity.dto';
 import { UpdateActivityOccurrenceDto } from './dto/update-activity-occurrence.dto';
+import { CreateActivityOccurrenceDto } from './dto/create-activity-occurrence.dto';
 
 @ApiTags('actividades')
 @ApiCookieAuth('access_token')
@@ -74,6 +75,17 @@ export class ActivitiesController {
     @CurrentUser() actor: NonNullable<AuthenticatedRequest['user']>,
   ) {
     return this.activities.update(activityId, dto, actor.id);
+  }
+
+  @Post(':activityId/occurrences')
+  @ApiOperation({ summary: 'Agrega una jornada a una actividad existente' })
+  @ApiCreatedResponse({ description: 'Jornada agregada.' })
+  addOccurrence(
+    @Param('activityId', new ParseUUIDPipe()) activityId: string,
+    @Body() dto: CreateActivityOccurrenceDto,
+    @CurrentUser() actor: NonNullable<AuthenticatedRequest['user']>,
+  ) {
+    return this.activities.addOccurrence(activityId, dto, actor.id);
   }
 
   @Patch(':activityId/occurrences/:occurrenceId')
