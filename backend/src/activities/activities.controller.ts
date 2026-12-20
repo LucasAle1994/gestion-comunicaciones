@@ -22,6 +22,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ActivitiesService } from './activities.service';
 import { CreateActivityDto } from './dto/create-activity.dto';
 import { UpdateActivityDto } from './dto/update-activity.dto';
+import { UpdateActivityOccurrenceDto } from './dto/update-activity-occurrence.dto';
 
 @ApiTags('actividades')
 @ApiCookieAuth('access_token')
@@ -73,6 +74,18 @@ export class ActivitiesController {
     @CurrentUser() actor: NonNullable<AuthenticatedRequest['user']>,
   ) {
     return this.activities.update(activityId, dto, actor.id);
+  }
+
+  @Patch(':activityId/occurrences/:occurrenceId')
+  @ApiOperation({ summary: 'Modifica una jornada específica sin alterar las demás' })
+  @ApiOkResponse({ description: 'Jornada actualizada.' })
+  updateOccurrence(
+    @Param('activityId', new ParseUUIDPipe()) activityId: string,
+    @Param('occurrenceId', new ParseUUIDPipe()) occurrenceId: string,
+    @Body() dto: UpdateActivityOccurrenceDto,
+    @CurrentUser() actor: NonNullable<AuthenticatedRequest['user']>,
+  ) {
+    return this.activities.updateOccurrence(activityId, occurrenceId, dto, actor.id);
   }
 
   @Delete(':activityId')
