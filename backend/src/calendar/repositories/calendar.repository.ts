@@ -90,6 +90,7 @@ export class CalendarRepository {
           activity: { department: true },
           diffusionRequest: { department: true },
         },
+        occurrence: { activity: { department: true, createdBy: true } },
       },
       order: { scheduledAt: 'ASC' },
     });
@@ -98,7 +99,7 @@ export class CalendarRepository {
   findReminder(id: string): Promise<CalendarEventReminder | null> {
     return this.reminders.findOne({
       where: { id },
-      relations: { recipient: true, event: true },
+      relations: { recipient: true, event: true, occurrence: { activity: { department: true, createdBy: true } } },
     });
   }
 
@@ -109,7 +110,7 @@ export class CalendarRepository {
   listUserNotifications(userId: string): Promise<CalendarNotification[]> {
     return this.notifications.find({
       where: { recipient: { id: userId } },
-      relations: { event: true },
+      relations: { event: true, occurrence: { activity: true } },
       order: { createdAt: 'DESC' },
       take: 50,
     });
