@@ -29,6 +29,7 @@ describe('CalendarReminderScheduler', () => {
     };
     queryBuilder = {
       innerJoinAndSelect: vi.fn().mockReturnThis(),
+      leftJoinAndSelect: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
       andWhere: vi.fn().mockReturnThis(),
       orderBy: vi.fn().mockReturnThis(),
