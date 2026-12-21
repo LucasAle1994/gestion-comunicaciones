@@ -9,15 +9,18 @@ import {
   PrimaryColumn,
   Column,
   Unique,
+  Check,
 } from 'typeorm';
 import { User } from '../../auth/entities/user.entity';
 import { CalendarEvent } from './calendar-event.entity';
+import { ActivityOccurrence } from '../../activities/entities/activity-occurrence.entity';
 import { CalendarEventReminder } from './calendar-event-reminder.entity';
 
 @Entity({ name: 'calendar_notifications' })
 @Index('IDX_calendar_notifications_recipient_created', ['recipient', 'createdAt'])
 @Index('IDX_calendar_notifications_recipient_read', ['recipient', 'readAt'])
 @Unique('UQ_calendar_notifications_reminder', ['reminder'])
+@Check('CK_calendar_notifications_source', '("calendar_event_id" IS NOT NULL AND "activity_occurrence_id" IS NULL) OR ("calendar_event_id" IS NULL AND "activity_occurrence_id" IS NOT NULL)')
 export class CalendarNotification {
   @PrimaryColumn('uuid')
   @ApiProperty({ description: 'Id.' })
@@ -28,10 +31,15 @@ export class CalendarNotification {
   @ApiProperty({ description: 'Recipient.' })
   recipient!: User;
 
-  @ManyToOne(() => CalendarEvent, { nullable: false, onDelete: 'CASCADE' })
+  @ManyToOne(() => CalendarEvent, { nullable: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'calendar_event_id', foreignKeyConstraintName: 'FK_calendar_notifications_event' })
   @ApiProperty({ description: 'Event.' })
-  event!: CalendarEvent;
+  event!: CalendarEvent | null;
+
+  @ManyToOne(() => ActivityOccurrence, { nullable: true, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'activity_occurrence_id', foreignKeyConstraintName: 'FK_calendar_notifications_occurrence' })
+  @ApiProperty({ description: 'Activity occurrence.', nullable: true })
+  occurrence!: ActivityOccurrence | null;
 
   @OneToOne(() => CalendarEventReminder, { nullable: false, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'calendar_event_reminder_id', foreignKeyConstraintName: 'FK_calendar_notifications_reminder' })
