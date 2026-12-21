@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { ApiError, apiRequest } from "@/lib/api-client";
 
@@ -19,6 +20,7 @@ interface CalendarEvent {
   source: null | {
     type: "activity" | "diffusion_request";
     id: string;
+    occurrenceId?: string;
     title: string;
     department?: { id: string; name: string } | null;
   };
@@ -91,6 +93,7 @@ function monthLabel(date: Date): string {
 }
 
 export default function CalendarPage() {
+  const router = useRouter();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [reminders, setReminders] = useState<CalendarReminder[]>([]);
   const [notifications, setNotifications] = useState<CalendarNotification[]>([]);
@@ -311,7 +314,7 @@ export default function CalendarPage() {
             const inMonth = day.getMonth() === anchor.getMonth();
             return <div className={`calendar-day ${inMonth || view === "week" ? "" : "calendar-day-muted"} ${sameDay(day, new Date()) ? "calendar-day-today" : ""}`} key={dateKey(day)}>
               <button className="calendar-day-number" onClick={() => openCreate(day)} aria-label={`Crear evento el ${formatDate(day.toISOString(), false)}`}>{day.getDate()} <span>+</span></button>
-              <div className="calendar-day-events">{dayEvents.map((item) => <button className={`calendar-event-chip calendar-event-${item.status}`} key={item.id} onClick={() => openEdit(item)} title={item.title}><span>{item.allDay ? "Todo el día" : new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit" }).format(new Date(item.startsAt))}</span>{item.title}</button>)}</div>
+              <div className="calendar-day-events">{dayEvents.map((item) => <button className={`calendar-event-chip calendar-event-${item.status}`} key={item.id} onClick={() => item.source?.type === "activity" ? router.push(`/admin/actividades?activityId=${item.source.id}`) : openEdit(item)} title={item.title}><span>{item.allDay ? "Todo el día" : new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit" }).format(new Date(item.startsAt))}</span>{item.title}</button>)}</div>
             </div>;
           })}
         </div>
