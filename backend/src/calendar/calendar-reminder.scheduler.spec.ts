@@ -14,6 +14,7 @@ describe('CalendarReminderScheduler', () => {
   beforeEach(() => {
     reminder = {
       id: 'reminder-id',
+      occurrence: null,
       event: {
         id: 'event-id',
         title: 'Campaña de salud',
