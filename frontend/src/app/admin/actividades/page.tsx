@@ -93,7 +93,8 @@ export default function ActivitiesPage() {
   const [notice, setNotice] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Activity | null>(null);
-  const [form, setForm] = useState<ActivityForm>(emptyForm);\n  const [occurrences, setOccurrences] = useState<OccurrenceDraft[]>([{ startsAt: "", endsAt: "" }]);
+  const [form, setForm] = useState<ActivityForm>(emptyForm);
+  const [occurrences, setOccurrences] = useState<OccurrenceDraft[]>([{ startsAt: "", endsAt: "" }]);
 
   async function loadActivities() {
     try {
@@ -143,7 +144,8 @@ export default function ActivitiesPage() {
 
   function openCreate() {
     setEditing(null);
-    setForm({ ...emptyForm, departmentId: departments[0]?.id ?? "" });\n    setOccurrences([{ startsAt: "", endsAt: "" }]);
+    setForm({ ...emptyForm, departmentId: departments[0]?.id ?? "" });
+    setOccurrences([{ startsAt: "", endsAt: "" }]);
     setError("");
     setNotice("");
     setModalOpen(true);
