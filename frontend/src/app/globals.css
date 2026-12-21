@@ -457,3 +457,8 @@ body { margin: 0; background: var(--page); color: var(--ink); font-family: Arial
 .activity-detail-content h3 { margin: 8px 0 0; font-size: 14px; }
 .occurrence-detail-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .occurrence-detail-row p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 13px; }
+
+.activity-overlap-warning { padding: 13px 15px; border: 1px solid #e7d7b8; border-radius: 9px; background: #fbf8f1; color: #6d5730; font-size: 13px; }
+.activity-overlap-warning strong { display: block; margin-bottom: 6px; }
+.activity-overlap-warning ul { margin: 0; padding-left: 18px; }
+.activity-overlap-warning p { margin: 7px 0 0; color: #806d4b; }
