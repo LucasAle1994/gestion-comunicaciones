@@ -238,9 +238,18 @@ export class ActivitiesService {
       ? (dto.endsAt ? new Date(dto.endsAt) : null)
       : occurrence.endsAt;
     this.assertDateRange(startsAt, endsAt);
-    if (dto.startsAt !== undefined) occurrence.startsAt = startsAt;
+    if (dto.startsAt !== undefined) {
+      const duplicate = await this.repository.findOccurrenceAt(activityId, startsAt, occurrenceId);
+      if (duplicate) {
+        throw new BadRequestException('Ya existe otra jornada con ese horario de inicio.');
+      }
+      occurrence.startsAt = startsAt;
+    }
     if (dto.endsAt !== undefined) occurrence.endsAt = endsAt;
-    if (dto.status !== undefined) occurrence.status = dto.status;
+    if (dto.status !== undefined && dto.status !== occurrence.status) {
+      this.assertStatusTransition(occurrence.status, dto.status);
+      occurrence.status = dto.status;
+    }
     if (dto.notes !== undefined) occurrence.notes = dto.notes?.trim() || null;
 
     const saved = await this.repository.saveOccurrence(occurrence);
