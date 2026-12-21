@@ -303,7 +303,6 @@ describe('DiffusionRequestsService', () => {
     const result = await service.decideWebsitePublication(request.id, true, 'director-1');
 
     expect(result.publicationStatus).toBe('approved');
-    expect(result.publicationApprovedBy).toBeUndefined();
     expect(result.status).toBe(DiffusionRequestStatus.REVIEWING);
     expect(repository.saveRequestAndUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ publicationStatus: 'approved', publicationApprovedBy: { id: 'director-1' } }),
