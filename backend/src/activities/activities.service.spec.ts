@@ -151,6 +151,51 @@ describe('ActivitiesService', () => {
     ).rejects.toThrow('El cambio de estado solicitado no está permitido.');
   });
 
+
+  it('creates one activity with multiple ordered occurrences', async () => {
+    repository.findById.mockImplementation(async (id) => ({
+      id,
+      department: { id: 'department-1', name: 'Ministerio Joven' },
+      createdBy: { id: 'actor-1', displayName: 'Creador' },
+      responsible: null,
+      title: 'Semana de oración',
+      status: ActivityStatus.PLANNED,
+      startAt: new Date('2027-02-15T23:00:00.000Z'),
+      endAt: new Date('2027-02-16T00:00:00.000Z'),
+      occurrences: [],
+    }));
+
+    await service.create({
+      departmentId: 'department-1',
+      title: 'Semana de oración',
+      startAt: '2027-02-15T20:00:00-03:00',
+      occurrences: [
+        { startsAt: '2027-02-16T20:00:00-03:00', endsAt: '2027-02-16T21:00:00-03:00' },
+        { startsAt: '2027-02-15T20:00:00-03:00', endsAt: '2027-02-15T21:00:00-03:00' },
+      ],
+    }, 'actor-1');
+
+    const [, occurrences] = repository.saveWithOccurrences.mock.calls[0];
+    expect(occurrences).toHaveLength(2);
+    expect(occurrences[0].startsAt.toISOString()).toBe('2027-02-15T23:00:00.000Z');
+    expect(occurrences[1].startsAt.toISOString()).toBe('2027-02-16T23:00:00.000Z');
+  });
+
+  it('rejects duplicate occurrence start times when creating an activity', async () => {
+    await expect(service.create({
+      departmentId: 'department-1',
+      title: 'Semana de oración',
+      startAt: '2027-02-15T20:00:00-03:00',
+      occurrences: [
+        { startsAt: '2027-02-15T20:00:00-03:00' },
+        { startsAt: '2027-02-15T20:00:00-03:00' },
+      ],
+    }, 'actor-1')).rejects.toThrow(
+      'No puede haber dos jornadas con el mismo horario de inicio.',
+    );
+    expect(repository.saveWithOccurrences).not.toHaveBeenCalled();
+  });
+
   it('archives activities instead of deleting historical records', async () => {
     repository.findById.mockResolvedValue({
       id: 'activity-1',
