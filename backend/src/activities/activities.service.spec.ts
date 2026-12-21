@@ -9,6 +9,9 @@ describe('ActivitiesService', () => {
     list: ReturnType<typeof vi.fn>;
     listActiveDepartments: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
+    findOccurrence: ReturnType<typeof vi.fn>;
+    findOccurrenceAt: ReturnType<typeof vi.fn>;
+    saveOccurrence: ReturnType<typeof vi.fn>;
     findActiveDepartment: ReturnType<typeof vi.fn>;
     findActiveUser: ReturnType<typeof vi.fn>;
     save: ReturnType<typeof vi.fn>;
@@ -28,6 +31,9 @@ describe('ActivitiesService', () => {
         { id: 'department-2', name: 'Ministerio de Salud' },
       ]),
       findById: vi.fn(),
+      findOccurrence: vi.fn(),
+      findOccurrenceAt: vi.fn().mockResolvedValue(null),
+      saveOccurrence: vi.fn(async (occurrence) => occurrence),
       findActiveDepartment: vi.fn().mockResolvedValue({
         id: 'department-1',
         name: 'Ministerio Joven',
@@ -194,6 +200,39 @@ describe('ActivitiesService', () => {
       'No puede haber dos jornadas con el mismo horario de inicio.',
     );
     expect(repository.saveWithOccurrences).not.toHaveBeenCalled();
+  });
+
+  it('rejects moving an occurrence to a start time already used by another occurrence', async () => {
+    repository.findOccurrence.mockResolvedValue({
+      id: 'occurrence-1',
+      startsAt: new Date('2027-02-14T22:00:00.000Z'),
+      endsAt: null,
+      status: ActivityStatus.PLANNED,
+      notes: null,
+      activity: { id: 'activity-1', department: { id: 'department-1', name: 'Ministerio Joven' } },
+    });
+    repository.findOccurrenceAt.mockResolvedValue({ id: 'occurrence-2' });
+
+    await expect(service.updateOccurrence('activity-1', 'occurrence-1', {
+      startsAt: '2027-02-15T19:00:00-03:00',
+    }, 'actor-1')).rejects.toThrow('Ya existe otra jornada con ese horario de inicio.');
+    expect(repository.saveOccurrence).not.toHaveBeenCalled();
+  });
+
+  it('keeps occurrence status transitions consistent with activity status rules', async () => {
+    repository.findOccurrence.mockResolvedValue({
+      id: 'occurrence-1',
+      startsAt: new Date('2027-02-14T22:00:00.000Z'),
+      endsAt: null,
+      status: ActivityStatus.COMPLETED,
+      notes: null,
+      activity: { id: 'activity-1', department: { id: 'department-1', name: 'Ministerio Joven' } },
+    });
+
+    await expect(service.updateOccurrence('activity-1', 'occurrence-1', {
+      status: ActivityStatus.PLANNED,
+    }, 'actor-1')).rejects.toThrow('El cambio de estado solicitado no está permitido.');
+    expect(repository.saveOccurrence).not.toHaveBeenCalled();
   });
 
   it('archives activities instead of deleting historical records', async () => {
