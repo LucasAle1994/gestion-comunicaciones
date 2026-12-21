@@ -25,6 +25,7 @@ interface Activity {
   canArchive: boolean;
   createdAt: string;
   updatedAt: string;
+  occurrences?: Array<{ id: string; startsAt: string; endsAt: string | null; status: ActivityStatus }>;
 }
 type OccurrenceDraft = { startsAt: string; endsAt: string };
 
@@ -297,7 +298,7 @@ export default function ActivitiesPage() {
                 <div className="activity-card-main">
                   <div className="activity-card-heading">
                     <div><span className="activity-department">{activity.department.name}</span><span className={statusClasses[activity.status]}>{statusLabels[activity.status]}</span></div>
-                    <time dateTime={activity.startAt}>{formatDate(activity.startAt)}</time>
+                    <div className="activity-occurrence-list">{(activity.occurrences?.length ? activity.occurrences : [{ id: activity.id, startsAt: activity.startAt, endsAt: activity.endAt, status: activity.status }]).map((occurrence) => <time dateTime={occurrence.startsAt} key={occurrence.id}>{formatDate(occurrence.startsAt)}{occurrence.endsAt ? ` – ${new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit" }).format(new Date(occurrence.endsAt))}` : ""}</time>)}</div>
                   </div>
                   <h3>{activity.title}</h3>
                   {activity.description && <p className="activity-description">{activity.description}</p>}
