@@ -30,10 +30,10 @@ export default function LoginPage() {
     <main className="login-page">
       <section className="login-card" aria-labelledby="login-title">
         <div className="brand-mark" aria-hidden="true">IC</div>
-        <p className="overline">Plataforma institucional</p>
+        <p className="overline">Gestión de Comunicaciones</p>
         <h1 id="login-title">Ingresar al panel</h1>
         <p className="login-description">
-          Accedé con la cuenta que te fue asignada por la administración.
+          Ingresá con las credenciales que te asignó el administrador.
         </p>
         <form className="login-form" onSubmit={handleSubmit}>
           <label htmlFor="email">Correo electrónico</label>
@@ -47,7 +47,7 @@ export default function LoginPage() {
             {loading ? "Ingresando…" : "Ingresar"}
           </button>
         </form>
-        <p className="login-footnote">Acceso privado · No hay registro público</p>
+        <p className="login-footnote">Acceso privado</p>
       </section>
     </main>
   );
