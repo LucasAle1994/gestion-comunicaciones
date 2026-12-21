@@ -348,8 +348,7 @@ describe('DiffusionRequestsService', () => {
     expect(result).toHaveLength(1);
     expect(result[0]).not.toHaveProperty('contactPhone');
     expect(result[0]).not.toHaveProperty('communicationsNotes');
-    expect(result[0].attachments).toHaveLength(1);
-    expect(result[0].attachments[0].mimeType).toBe('image/png');
+    expect(result[0]).not.toHaveProperty('attachments');
   });
 
   it('rejects a website publication without changing the operational request status', async () => {
