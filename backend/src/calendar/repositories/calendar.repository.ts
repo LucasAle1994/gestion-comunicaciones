@@ -96,6 +96,13 @@ export class CalendarRepository {
     });
   }
 
+  findOccurrence(id: string): Promise<ActivityOccurrence | null> {
+    return this.occurrences.findOne({
+      where: { id, activity: { archivedAt: IsNull() } },
+      relations: { activity: { department: true, createdBy: true } },
+    });
+  }
+
   findReminder(id: string): Promise<CalendarEventReminder | null> {
     return this.reminders.findOne({
       where: { id },
