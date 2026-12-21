@@ -449,3 +449,11 @@ body { margin: 0; background: var(--page); color: var(--ink); font-family: Arial
 
 .activity-occurrence-list { display: grid; gap: 4px; color: #657184; font-size: 12px; }
 .activity-occurrence-list time { display: block; }
+
+
+/* Activity detail */
+.activity-detail-content { display: grid; gap: 12px; padding-top: 8px; }
+.activity-detail-content > p { margin: 0; color: var(--muted); line-height: 1.6; }
+.activity-detail-content h3 { margin: 8px 0 0; font-size: 14px; }
+.occurrence-detail-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.occurrence-detail-row p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 13px; }
