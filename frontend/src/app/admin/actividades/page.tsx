@@ -26,7 +26,9 @@ interface Activity {
   createdAt: string;
   updatedAt: string;
 }
-type OccurrenceDraft = { startsAt: string; endsAt: string };\n\ntype ActivityForm = {
+type OccurrenceDraft = { startsAt: string; endsAt: string };
+
+type ActivityForm = {
   departmentId: string;
   title: string;
   description: string;
