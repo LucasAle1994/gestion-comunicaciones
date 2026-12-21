@@ -114,6 +114,17 @@ export class CalendarController {
     return this.calendar.createMyReminder(eventId, dto, actor.id);
   }
 
+  @Post('occurrences/:occurrenceId/reminders')
+  @ApiOperation({ summary: 'Programa un recordatorio personal para una jornada de actividad' })
+  @ApiCreatedResponse()
+  createMyOccurrenceReminder(
+    @Param('occurrenceId', new ParseUUIDPipe()) occurrenceId: string,
+    @Body() dto: CreateCalendarReminderDto,
+    @CurrentUser() actor: NonNullable<AuthenticatedRequest['user']>,
+  ) {
+    return this.calendar.createMyOccurrenceReminder(occurrenceId, dto, actor.id);
+  }
+
   @Delete('reminders/:reminderId')
   @ApiOperation({ summary: 'Cancela un recordatorio propio' })
   @ApiOkResponse()
