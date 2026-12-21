@@ -352,4 +352,50 @@ describe('DiffusionRequestsService', () => {
     expect(result[0].attachments[0].mimeType).toBe('image/png');
   });
 
+  it('rejects a website publication without changing the operational request status', async () => {
+    const request = {
+      id: 'request-rejection',
+      department: { id: 'department-1', name: 'Jóvenes' },
+      createdBy: { id: 'user-1', displayName: 'Referente' },
+      assignedTo: null,
+      title: 'Encuentro',
+      description: 'Descripción de la actividad.',
+      objective: 'Invitar.',
+      contactName: 'María',
+      contactPhone: '381000000',
+      contactEmail: 'maria@example.com',
+      eventDate: '2027-01-20',
+      eventTime: null,
+      location: 'Iglesia',
+      targetAudience: 'Comunidad',
+      openToPublic: true,
+      publicationText: 'Texto de publicación',
+      publishToWebsite: true,
+      publicationStatus: 'pending_approval',
+      publicationApprovedAt: null,
+      publicationApprovedBy: null,
+      publishedAt: null,
+      requiredInformation: null,
+      requestType: 'announcement',
+      desiredDate: null,
+      status: DiffusionRequestStatus.IN_PROGRESS,
+      communicationsNotes: null,
+      attachments: [],
+      updates: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    repository.findById.mockResolvedValue(request);
+    repository.saveRequestAndUpdate.mockImplementation(async (value) => value);
+
+    const result = await service.decideWebsitePublication(request.id, false, 'director-1');
+
+    expect(result.publicationStatus).toBe('rejected');
+    expect(result.status).toBe(DiffusionRequestStatus.IN_PROGRESS);
+    expect(repository.saveRequestAndUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ publicationStatus: 'rejected', publicationApprovedAt: null }),
+      expect.objectContaining({ type: 'publication_decision', message: expect.stringContaining('rechazada') }),
+    );
+  });
+
 });
