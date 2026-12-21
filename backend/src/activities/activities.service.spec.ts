@@ -12,6 +12,7 @@ describe('ActivitiesService', () => {
     findActiveDepartment: ReturnType<typeof vi.fn>;
     findActiveUser: ReturnType<typeof vi.fn>;
     save: ReturnType<typeof vi.fn>;
+    saveWithOccurrences: ReturnType<typeof vi.fn>;
   };
   let authorization: {
     hasPermissions: ReturnType<typeof vi.fn>;
@@ -36,6 +37,7 @@ describe('ActivitiesService', () => {
         displayName: 'Responsable',
       }),
       save: vi.fn(async (activity) => activity),
+      saveWithOccurrences: vi.fn(async (activity) => activity),
     };
     authorization = {
       hasPermissions: vi.fn().mockResolvedValue(true),
@@ -67,6 +69,13 @@ describe('ActivitiesService', () => {
       status: ActivityStatus.PLANNED,
       startAt: new Date('2027-02-14T22:00:00.000Z'),
       endAt: null,
+      occurrences: [{
+        id: 'occurrence-1',
+        startsAt: new Date('2027-02-14T22:00:00.000Z'),
+        endsAt: null,
+        status: ActivityStatus.PLANNED,
+        notes: null,
+      }],
     }));
 
     const result = await service.create(
@@ -85,7 +94,14 @@ describe('ActivitiesService', () => {
     );
     expect(result.status).toBe(ActivityStatus.PLANNED);
     expect(result.title).toBe('Encuentro de jóvenes');
-    expect(repository.save).toHaveBeenCalledOnce();
+    expect(repository.saveWithOccurrences).toHaveBeenCalledOnce();
+    expect(repository.saveWithOccurrences).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Encuentro de jóvenes' }),
+      [expect.objectContaining({
+        startsAt: new Date('2027-02-14T22:00:00.000Z'),
+        status: ActivityStatus.PLANNED,
+      })],
+    );
   });
 
   it('rejects an end date that is not after the start date', async () => {
