@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import { User } from '../../auth/entities/user.entity';
 import { Department } from '../../authorization/entities/department.entity';
 import { Activity } from '../entities/activity.entity';
@@ -67,6 +67,12 @@ export class ActivitiesRepository {
     return this.activities.manager.getRepository(ActivityOccurrence).findOne({
       where: { id: occurrenceId, activity: { id: activityId } },
       relations: { activity: { department: true } },
+    });
+  }
+
+  findOccurrenceAt(activityId: string, startsAt: Date, excludeId: string): Promise<ActivityOccurrence | null> {
+    return this.activities.manager.getRepository(ActivityOccurrence).findOne({
+      where: { activity: { id: activityId }, startsAt, id: Not(excludeId) },
     });
   }
 
