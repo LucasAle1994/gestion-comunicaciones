@@ -428,7 +428,7 @@ export default function DiffusionRequestsPage() {
             <input id="request-location" required maxLength={240} value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} />
             <label htmlFor="request-audience">Público al que está dirigida</label>
             <input id="request-audience" required maxLength={500} value={form.targetAudience} onChange={(event) => setForm({ ...form, targetAudience: event.target.value })} />
-            <label className="request-public-toggle"><input type="checkbox" checked={form.openToPublic} onChange={(event) => setForm({ ...form, openToPublic: event.target.checked })} /> ¿Está abierta a personas que no pertenecen a la iglesia?</label>
+            <label className="request-public-toggle"><input type="checkbox" checked={form.openToPublic} onChange={(event) => setForm({ ...form, openToPublic: event.target.checked, publishToWebsite: event.target.checked ? form.publishToWebsite : false })} /> ¿Está abierta a personas que no pertenecen a la iglesia?</label>
             <h3>Material para difusión</h3>
             <label htmlFor="request-publication-text">Texto que desean publicar</label>
             <textarea id="request-publication-text" rows={3} maxLength={3000} value={form.publicationText} onChange={(event) => setForm({ ...form, publicationText: event.target.value })} />
