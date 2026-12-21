@@ -32,7 +32,7 @@ interface CalendarNotification {
   message: string;
   readAt: string | null;
   createdAt: string;
-  event: { id: string; title: string; startsAt: string };
+  event: { id: string; title: string; startsAt: string } | null;
 }
 interface CalendarReminder {
   id: string;
@@ -328,7 +328,7 @@ export default function CalendarPage() {
 
       <section className="data-panel calendar-notifications-panel">
         <div className="panel-heading"><div><h2>Notificaciones internas <span className="calendar-unread-count">{notifications.filter((item) => !item.readAt).length}</span></h2><p>Avisos que generó automáticamente el sistema al llegar la hora de tus recordatorios.</p></div></div>
-        {notifications.length === 0 ? <p className="table-message">Todavía no hay notificaciones.</p> : <div className="calendar-notification-list">{notifications.map((notification) => <article className={`calendar-notification-row ${notification.readAt ? "is-read" : "is-unread"}`} key={notification.id}><div className="calendar-notification-mark" aria-hidden="true">•</div><div className="calendar-notification-copy"><strong>{notification.title}: {notification.event.title}</strong><p>{notification.message}</p><span>{formatDate(notification.createdAt)}</span></div>{!notification.readAt && <button className="button button-secondary" disabled={busyId === notification.id} onClick={() => markNotificationRead(notification)}>Marcar leída</button>}</article>)}</div>}
+        {notifications.length === 0 ? <p className="table-message">Todavía no hay notificaciones.</p> : <div className="calendar-notification-list">{notifications.map((notification) => <article className={`calendar-notification-row ${notification.readAt ? "is-read" : "is-unread"}`} key={notification.id}><div className="calendar-notification-mark" aria-hidden="true">•</div><div className="calendar-notification-copy"><strong>{notification.title}: {notification.event?.title ?? "Actividad"}</strong><p>{notification.message}</p><span>{formatDate(notification.createdAt)}</span></div>{!notification.readAt && <button className="button button-secondary" disabled={busyId === notification.id} onClick={() => markNotificationRead(notification)}>Marcar leída</button>}</article>)}</div>}
       </section>
 
       <section className="data-panel calendar-reminders-panel">
