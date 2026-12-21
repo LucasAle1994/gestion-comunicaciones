@@ -25,9 +25,9 @@ interface Activity {
   canArchive: boolean;
   createdAt: string;
   updatedAt: string;
-  occurrences?: Array<{ id: string; startsAt: string; endsAt: string | null; status: ActivityStatus }>;
+  occurrences?: Array<{ id: string; startsAt: string; endsAt: string | null; status: ActivityStatus; notes: string | null }>;
 }
-type OccurrenceDraft = { startsAt: string; endsAt: string };
+type OccurrenceDraft = { id?: string; startsAt: string; endsAt: string; status: ActivityStatus; notes: string };
 
 type ActivityForm = {
   departmentId: string;
@@ -95,7 +95,7 @@ export default function ActivitiesPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Activity | null>(null);
   const [form, setForm] = useState<ActivityForm>(emptyForm);
-  const [occurrences, setOccurrences] = useState<OccurrenceDraft[]>([{ startsAt: "", endsAt: "" }]);
+  const [occurrences, setOccurrences] = useState<OccurrenceDraft[]>([{ startsAt: "", endsAt: "", status: "planned", notes: "" }]);
 
   async function loadActivities() {
     try {
@@ -146,7 +146,7 @@ export default function ActivitiesPage() {
   function openCreate() {
     setEditing(null);
     setForm({ ...emptyForm, departmentId: departments[0]?.id ?? "" });
-    setOccurrences([{ startsAt: "", endsAt: "" }]);
+    setOccurrences([{ startsAt: "", endsAt: "", status: "planned", notes: "" }]);
     setError("");
     setNotice("");
     setModalOpen(true);
@@ -154,7 +154,7 @@ export default function ActivitiesPage() {
 
   function openEdit(activity: Activity) {
     setEditing(activity);
-    setOccurrences([{ startsAt: toDateTimeLocal(activity.startAt), endsAt: toDateTimeLocal(activity.endAt) }]);
+    setOccurrences((activity.occurrences?.length ? activity.occurrences : [{ id: undefined, startsAt: activity.startAt, endsAt: activity.endAt, status: activity.status, notes: null }]).map((item) => ({ id: item.id, startsAt: toDateTimeLocal(item.startsAt), endsAt: toDateTimeLocal(item.endsAt), status: item.status, notes: item.notes ?? "" })));
     setForm({
       departmentId: activity.department.id,
       title: activity.title,
@@ -183,27 +183,46 @@ export default function ActivitiesPage() {
     setError("");
     setNotice("");
     try {
-      const payload = {
+      const activityPayload = {
         title: form.title.trim(),
         description: form.description.trim(),
         category: form.category.trim(),
-        startAt: toIso(occurrences[0]?.startsAt || form.startAt),
-        endAt: (occurrences[0]?.endsAt || form.endAt) ? toIso(occurrences[0]?.endsAt || form.endAt) : null,
-        ...(!editing ? { occurrences: occurrences.map((item) => ({ startsAt: toIso(item.startsAt), endsAt: item.endsAt ? toIso(item.endsAt) : undefined })) } : {}),
         location: form.location.trim(),
         visibility: form.visibility,
         ...(editing ? { status: form.status } : { departmentId: form.departmentId }),
       };
       if (editing) {
         await apiRequest<Activity>(`admin/activities/${editing.id}`, {
-          method: "PATCH",
-          body: JSON.stringify(payload),
+          method: "PATCH", body: JSON.stringify(activityPayload),
         });
+        for (const occurrence of occurrences) {
+          const occurrencePayload = {
+            startsAt: toIso(occurrence.startsAt),
+            endsAt: occurrence.endsAt ? toIso(occurrence.endsAt) : null,
+            status: occurrence.status,
+            notes: occurrence.notes.trim() || null,
+          };
+          if (occurrence.id) {
+            await apiRequest(`admin/activities/${editing.id}/occurrences/${occurrence.id}`, {
+              method: "PATCH", body: JSON.stringify(occurrencePayload),
+            });
+          } else {
+            await apiRequest(`admin/activities/${editing.id}/occurrences`, {
+              method: "POST", body: JSON.stringify(occurrencePayload),
+            });
+          }
+        }
       } else {
-        await apiRequest<Activity>("admin/activities", {
-          method: "POST",
-          body: JSON.stringify({ ...payload, departmentId: form.departmentId }),
-        });
+        const payload = {
+          ...activityPayload,
+          startAt: toIso(occurrences[0].startsAt),
+          endAt: occurrences[0].endsAt ? toIso(occurrences[0].endsAt) : null,
+          occurrences: occurrences.map((item) => ({
+            startsAt: toIso(item.startsAt), endsAt: item.endsAt ? toIso(item.endsAt) : undefined,
+            status: item.status, notes: item.notes.trim() || undefined,
+          })),
+        };
+        await apiRequest<Activity>("admin/activities", { method: "POST", body: JSON.stringify(payload) });
       }
       closeModal();
       setNotice(editing ? "La actividad fue actualizada." : "La actividad fue registrada.");
@@ -359,13 +378,15 @@ export default function ActivitiesPage() {
               <div className="occurrence-editor">
                 <div className="occurrence-editor-heading">
                   <div><strong>Jornadas</strong><p className="field-hint">Agregá cada fecha y horario. Podés usar horarios distintos para cada día.</p></div>
-                  {!editing && <button type="button" className="button button-secondary button-small" onClick={() => setOccurrences((current) => [...current, { startsAt: "", endsAt: "" }])}>+ Agregar jornada</button>}
+                  <button type="button" className="button button-secondary button-small" onClick={() => setOccurrences((current) => [...current, { startsAt: "", endsAt: "", status: "planned", notes: "" }])}>+ Agregar jornada</button>
                 </div>
                 {occurrences.map((occurrence, index) => (
-                  <div className="activity-form-grid occurrence-row" key={index}>
-                    <div><label htmlFor={`occurrence-start-${index}`}>{occurrences.length > 1 ? `Jornada ${index + 1} · Inicio` : "Fecha y hora de inicio"}</label><input id={`occurrence-start-${index}`} type="datetime-local" required value={occurrence.startsAt} onChange={(event) => setOccurrences((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, startsAt: event.target.value } : item))} /></div>
+                  <div className="activity-form-grid occurrence-row" key={occurrence.id ?? `new-${index}`}>
+                    <div><label htmlFor={`occurrence-start-${index}`}>Jornada {index + 1} · Inicio</label><input id={`occurrence-start-${index}`} type="datetime-local" required value={occurrence.startsAt} onChange={(event) => setOccurrences((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, startsAt: event.target.value } : item))} /></div>
                     <div><label htmlFor={`occurrence-end-${index}`}>Finalización</label><input id={`occurrence-end-${index}`} type="datetime-local" value={occurrence.endsAt} onChange={(event) => setOccurrences((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, endsAt: event.target.value } : item))} /></div>
-                    {!editing && occurrences.length > 1 && <button type="button" className="text-action danger-action occurrence-remove" onClick={() => setOccurrences((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Quitar jornada</button>}
+                    <div><label htmlFor={`occurrence-status-${index}`}>Estado</label><select id={`occurrence-status-${index}`} value={occurrence.status} onChange={(event) => setOccurrences((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, status: event.target.value as ActivityStatus } : item))}>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+                    <div><label htmlFor={`occurrence-notes-${index}`}>Notas de la jornada</label><input id={`occurrence-notes-${index}`} maxLength={2000} value={occurrence.notes} onChange={(event) => setOccurrences((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, notes: event.target.value } : item))} placeholder="Opcional" /></div>
+                    {!occurrence.id && occurrences.length > 1 && <button type="button" className="text-action danger-action occurrence-remove" onClick={() => setOccurrences((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Quitar jornada</button>}
                   </div>
                 ))}
               </div>
