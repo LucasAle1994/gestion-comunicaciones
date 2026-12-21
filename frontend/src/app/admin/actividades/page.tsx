@@ -26,7 +26,7 @@ interface Activity {
   createdAt: string;
   updatedAt: string;
 }
-type ActivityForm = {
+type OccurrenceDraft = { startsAt: string; endsAt: string };\n\ntype ActivityForm = {
   departmentId: string;
   title: string;
   description: string;
@@ -91,7 +91,7 @@ export default function ActivitiesPage() {
   const [notice, setNotice] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Activity | null>(null);
-  const [form, setForm] = useState<ActivityForm>(emptyForm);
+  const [form, setForm] = useState<ActivityForm>(emptyForm);\n  const [occurrences, setOccurrences] = useState<OccurrenceDraft[]>([{ startsAt: "", endsAt: "" }]);
 
   async function loadActivities() {
     try {
@@ -141,7 +141,7 @@ export default function ActivitiesPage() {
 
   function openCreate() {
     setEditing(null);
-    setForm({ ...emptyForm, departmentId: departments[0]?.id ?? "" });
+    setForm({ ...emptyForm, departmentId: departments[0]?.id ?? "" });\n    setOccurrences([{ startsAt: "", endsAt: "" }]);
     setError("");
     setNotice("");
     setModalOpen(true);
@@ -349,9 +349,18 @@ export default function ActivitiesPage() {
                 <div><label htmlFor="activity-category">Categoría</label><input id="activity-category" maxLength={80} placeholder="Ej. Encuentro, culto, capacitación" value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} /></div>
                 <div><label htmlFor="activity-location">Lugar</label><input id="activity-location" maxLength={240} value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></div>
               </div>
-              <div className="activity-form-grid">
-                <div><label htmlFor="activity-start">Fecha y hora de inicio</label><input id="activity-start" type="datetime-local" required value={form.startAt} onChange={(event) => setForm({ ...form, startAt: event.target.value })} /></div>
-                <div><label htmlFor="activity-end">Fecha y hora de finalización</label><input id="activity-end" type="datetime-local" value={form.endAt} onChange={(event) => setForm({ ...form, endAt: event.target.value })} /></div>
+              <div className="occurrence-editor">
+                <div className="occurrence-editor-heading">
+                  <div><strong>Jornadas</strong><p className="field-hint">Agregá cada fecha y horario. Podés usar horarios distintos para cada día.</p></div>
+                  {!editing && <button type="button" className="button button-secondary button-small" onClick={() => setOccurrences((current) => [...current, { startsAt: "", endsAt: "" }])}>+ Agregar jornada</button>}
+                </div>
+                {occurrences.map((occurrence, index) => (
+                  <div className="activity-form-grid occurrence-row" key={index}>
+                    <div><label htmlFor={`occurrence-start-${index}`}>{occurrences.length > 1 ? `Jornada ${index + 1} · Inicio` : "Fecha y hora de inicio"}</label><input id={`occurrence-start-${index}`} type="datetime-local" required value={occurrence.startsAt} onChange={(event) => setOccurrences((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, startsAt: event.target.value } : item))} /></div>
+                    <div><label htmlFor={`occurrence-end-${index}`}>Finalización</label><input id={`occurrence-end-${index}`} type="datetime-local" value={occurrence.endsAt} onChange={(event) => setOccurrences((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, endsAt: event.target.value } : item))} /></div>
+                    {!editing && occurrences.length > 1 && <button type="button" className="text-action danger-action occurrence-remove" onClick={() => setOccurrences((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Quitar jornada</button>}
+                  </div>
+                ))}
               </div>
               <div className="activity-form-grid">
                 <div><label htmlFor="activity-visibility">Visibilidad</label><select id="activity-visibility" value={form.visibility} onChange={(event) => setForm({ ...form, visibility: event.target.value as ActivityVisibility })}>
