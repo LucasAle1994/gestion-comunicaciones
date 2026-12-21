@@ -153,6 +153,7 @@ export default function ActivitiesPage() {
 
   function openEdit(activity: Activity) {
     setEditing(activity);
+    setOccurrences([{ startsAt: toDateTimeLocal(activity.startAt), endsAt: toDateTimeLocal(activity.endAt) }]);
     setForm({
       departmentId: activity.department.id,
       title: activity.title,
@@ -185,8 +186,9 @@ export default function ActivitiesPage() {
         title: form.title.trim(),
         description: form.description.trim(),
         category: form.category.trim(),
-        startAt: toIso(form.startAt),
-        endAt: form.endAt ? toIso(form.endAt) : null,
+        startAt: toIso(occurrences[0]?.startsAt || form.startAt),
+        endAt: (occurrences[0]?.endsAt || form.endAt) ? toIso(occurrences[0]?.endsAt || form.endAt) : null,
+        ...(!editing ? { occurrences: occurrences.map((item) => ({ startsAt: toIso(item.startsAt), endsAt: item.endsAt ? toIso(item.endsAt) : undefined })) } : {}),
         location: form.location.trim(),
         visibility: form.visibility,
         ...(editing ? { status: form.status } : { departmentId: form.departmentId }),
