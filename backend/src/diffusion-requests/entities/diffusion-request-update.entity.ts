@@ -13,7 +13,7 @@ import { User } from '../../auth/entities/user.entity';
 import { DiffusionRequest } from './diffusion-request.entity';
 import { DiffusionRequestStatus } from '../enums/diffusion-request-status.enum';
 
-export type DiffusionRequestUpdateType = 'note' | 'status_changed' | 'assigned';
+export type DiffusionRequestUpdateType = 'note' | 'status_changed' | 'assigned' | 'publication_decision';
 
 @Entity({ name: 'diffusion_request_updates' })
 @Index('IDX_diffusion_request_updates_request_created', ['request', 'createdAt'])
