@@ -78,6 +78,11 @@ export class CreateDiffusionRequestDto {
   @IsBoolean()
   openToPublic!: boolean;
 
+  @ApiPropertyOptional({ description: 'Solicita que el contenido sea evaluado para la web institucional.', default: false })
+  @IsOptional()
+  @IsBoolean()
+  publishToWebsite?: boolean;
+
   @ApiPropertyOptional({ example: 'Te invitamos a participar...' })
   @IsOptional()
   @IsString()
