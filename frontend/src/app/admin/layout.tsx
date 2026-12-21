@@ -39,11 +39,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       <aside className="admin-sidebar">
         <Link className="admin-brand" href="/admin" aria-label="Ir al inicio del panel">
           <span className="brand-mark brand-mark-small">IC</span>
-          <span><strong>Comunicaciones</strong><small>Panel institucional</small></span>
+          <span><strong>Comunicaciones</strong><small>Gestión interna</small></span>
         </Link>
         <div className="sidebar-section-label">GENERAL</div>
         <nav className="sidebar-nav" aria-label="Navegación principal">
-          <Link className={pathname === "/admin" ? "sidebar-link active" : "sidebar-link"} href="/admin"><span aria-hidden="true">⌂</span> Inicio</Link>
+          <Link className={pathname === "/admin" ? "sidebar-link active" : "sidebar-link"} href="/admin"><span aria-hidden="true">⌂</span> Resumen</Link>
         </nav>
         <div className="sidebar-section-label">GESTIÓN</div>
         <nav className="sidebar-nav" aria-label="Gestión">
