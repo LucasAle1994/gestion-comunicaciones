@@ -82,6 +82,17 @@ function formatDate(value: string): string {
   }).format(new Date(value));
 }
 
+function occurrenceRangesOverlap(a: { startsAt: string; endsAt: string }, b: { startsAt: string; endsAt: string }): boolean {
+  const aStart = new Date(a.startsAt).getTime();
+  const bStart = new Date(b.startsAt).getTime();
+  if (Number.isNaN(aStart) || Number.isNaN(bStart)) return false;
+  const aEnd = a.endsAt ? new Date(a.endsAt).getTime() : null;
+  const bEnd = b.endsAt ? new Date(b.endsAt).getTime() : null;
+  if (aEnd !== null && Number.isNaN(aEnd) || bEnd !== null && Number.isNaN(bEnd)) return false;
+  if (aEnd !== null && bEnd !== null) return aStart < bEnd && bStart < aEnd;
+  return aStart === bStart;
+}
+
 export default function ActivitiesPage() {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [departments, setDepartments] = useState<DepartmentOption[]>([]);
@@ -152,6 +163,28 @@ export default function ActivitiesPage() {
     confirmed: activities.filter((item) => item.status === "confirmed").length,
     completed: activities.filter((item) => item.status === "completed").length,
   }), [activities]);
+
+  const overlapWarnings = useMemo(() => {
+    const warnings = new Set<string>();
+    const existing = activities.filter((activity) => activity.id !== editing?.id);
+    occurrences.forEach((draft, index) => {
+      if (!draft.startsAt) return;
+      for (const activity of existing) {
+        const dates = activity.occurrences?.length ? activity.occurrences : [{ startsAt: activity.startAt, endsAt: activity.endAt }];
+        for (const item of dates) {
+          if (occurrenceRangesOverlap(draft, { startsAt: item.startsAt, endsAt: item.endsAt ?? "" })) {
+            warnings.add(`Jornada ${index + 1} coincide con “${activity.title}” (${activity.department.name}).`);
+          }
+        }
+      }
+      occurrences.slice(index + 1).forEach((other, offset) => {
+        if (other.startsAt && occurrenceRangesOverlap(draft, other)) {
+          warnings.add(`Las jornadas ${index + 1} y ${index + offset + 2} se superponen entre sí.`);
+        }
+      });
+    });
+    return Array.from(warnings);
+  }, [activities, editing, occurrences]);
 
   function openCreate() {
     setEditing(null);
@@ -430,6 +463,7 @@ export default function ActivitiesPage() {
                   </div>
                 ))}
               </div>
+              {overlapWarnings.length > 0 && <div className="activity-overlap-warning" role="status"><strong>Se detectaron posibles superposiciones</strong><ul>{overlapWarnings.map((warning) => <li key={warning}>{warning}</li>)}</ul><p>Podés guardar igualmente. Revisá las fechas antes de confirmar la actividad.</p></div>}
               <div className="activity-form-grid">
                 <div><label htmlFor="activity-visibility">Visibilidad</label><select id="activity-visibility" value={form.visibility} onChange={(event) => setForm({ ...form, visibility: event.target.value as ActivityVisibility })}>
                   <option value="internal">Interna</option><option value="public">Pública (para publicación futura)</option>
