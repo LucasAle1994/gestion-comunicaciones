@@ -431,9 +431,9 @@ export default function DiffusionRequestsPage() {
             <label className="request-public-toggle"><input type="checkbox" checked={form.openToPublic} onChange={(event) => setForm({ ...form, openToPublic: event.target.checked, publishToWebsite: event.target.checked ? form.publishToWebsite : false })} /> ¿Está abierta a personas que no pertenecen a la iglesia?</label>
             <h3>Material para difusión</h3>
             <label htmlFor="request-publication-text">Texto que desean publicar</label>
-            <textarea id="request-publication-text" rows={3} maxLength={3000} value={form.publicationText} onChange={(event) => setForm({ ...form, publicationText: event.target.value })} />
+            <textarea id="request-publication-text" rows={3} maxLength={3000} required={form.publishToWebsite} value={form.publicationText} onChange={(event) => setForm({ ...form, publicationText: event.target.value, publishToWebsite: event.target.value.trim() ? form.publishToWebsite : false })} />
             <label className="request-public-toggle">
-              <input type="checkbox" checked={form.publishToWebsite} disabled={!form.openToPublic} onChange={(event) => setForm({ ...form, publishToWebsite: event.target.checked })} />
+              <input type="checkbox" checked={form.publishToWebsite} disabled={!form.openToPublic || !form.publicationText.trim()} onChange={(event) => setForm({ ...form, publishToWebsite: event.target.checked })} />
               Solicitar publicación en la web institucional (requiere actividad abierta al público y texto de publicación)
             </label>
             <label htmlFor="request-required-info">Información que debe aparecer obligatoriamente</label>
