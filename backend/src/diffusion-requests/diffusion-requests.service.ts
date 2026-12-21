@@ -183,7 +183,6 @@ export class DiffusionRequestsService {
           mimeType: attachment.mimeType,
           secureUrl: attachment.secureUrl,
         })),
-      publicationApprovedAt: request.publicationApprovedAt,
     }));
   }
 
@@ -447,6 +446,11 @@ export class DiffusionRequestsService {
       targetAudience: request.targetAudience,
       openToPublic: request.openToPublic,
       publicationText: request.publicationText,
+      publishToWebsite: request.publishToWebsite,
+      publicationStatus: request.publicationStatus,
+      publicationApprovedAt: request.publicationApprovedAt,
+      publishedAt: request.publishedAt,
+      canManagePublication: canManageAll,
       requiredInformation: request.requiredInformation,
       requestType: request.requestType,
       desiredDate: request.desiredDate,
