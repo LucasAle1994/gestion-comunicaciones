@@ -460,3 +460,6 @@ h1 { max-width: 540px; margin: 0; font-size: clamp(36px, 7vw, 58px); font-weight
   .occurrence-editor-heading { align-items: stretch; flex-direction: column; }
   .occurrence-editor-heading .button { width: 100%; }
 }
+
+.activity-occurrence-list { display: grid; gap: 4px; color: #657184; font-size: 12px; }
+.activity-occurrence-list time { display: block; }
