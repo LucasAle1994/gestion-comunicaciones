@@ -25,7 +25,7 @@ interface Activity {
   canArchive: boolean;
   createdAt: string;
   updatedAt: string;
-  occurrences?: Array<{ id: string; startsAt: string; endsAt: string | null; status: ActivityStatus; notes: string | null }>;
+  occurrences?: Array<{ id: string; startsAt: string; endsAt: string | null; status: ActivityStatus; notes?: string | null }>;
 }
 type OccurrenceDraft = { id?: string; startsAt: string; endsAt: string; status: ActivityStatus; notes: string };
 
@@ -94,6 +94,7 @@ export default function ActivitiesPage() {
   const [notice, setNotice] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Activity | null>(null);
+  const [viewing, setViewing] = useState<Activity | null>(null);
   const [form, setForm] = useState<ActivityForm>(emptyForm);
   const [occurrences, setOccurrences] = useState<OccurrenceDraft[]>([{ startsAt: "", endsAt: "", status: "planned", notes: "" }]);
 
@@ -122,6 +123,15 @@ export default function ActivitiesPage() {
 
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    const activityId = new URLSearchParams(window.location.search).get("activityId");
+    if (!activityId) return;
+    const activity = activities.find((item) => item.id === activityId);
+    if (!activity) return;
+    setViewing(activity);
+    window.history.replaceState(null, "", "/admin/actividades");
+  }, [activities]);
 
   const filtered = useMemo(() => {
     const normalized = search.trim().toLocaleLowerCase();
@@ -350,6 +360,36 @@ export default function ActivitiesPage() {
           </div>
         )}
       </div>
+
+      {viewing && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setViewing(null); }}>
+          <section className="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="activity-detail-title">
+            <div className="modal-heading">
+              <div><p className="overline">{viewing.department.name}</p><h2 id="activity-detail-title">{viewing.title}</h2><p className="modal-subtitle">{viewing.category || "Actividad"} · {viewing.visibility === "public" ? "Visibilidad pública" : "Uso interno"}</p></div>
+              <button className="modal-close" onClick={() => setViewing(null)} aria-label="Cerrar">×</button>
+            </div>
+            <div className="activity-detail-content">
+              {viewing.description && <p>{viewing.description}</p>}
+              {viewing.location && <p><strong>Lugar:</strong> {viewing.location}</p>}
+              {viewing.responsible && <p><strong>Responsable:</strong> {viewing.responsible.displayName}</p>}
+              <h3>Jornadas</h3>
+              <div className="activity-occurrence-list">
+                {(viewing.occurrences?.length ? viewing.occurrences : [{ id: viewing.id, startsAt: viewing.startAt, endsAt: viewing.endAt, status: viewing.status, notes: null }]).map((occurrence) => (
+                  <article className="occurrence-detail-row" key={occurrence.id}>
+                    <strong>{formatDate(occurrence.startsAt)}{occurrence.endsAt ? ` – ${formatDate(occurrence.endsAt)}` : ""}</strong>
+                    <span className={statusClasses[occurrence.status]}>{statusLabels[occurrence.status]}</span>
+                    {occurrence.notes && <p>{occurrence.notes}</p>}
+                  </article>
+                ))}
+              </div>
+              <div className="modal-actions">
+                <button type="button" className="button button-secondary" onClick={() => setViewing(null)}>Cerrar</button>
+                {viewing.canUpdate && <button type="button" className="button button-primary" onClick={() => { const activity = viewing; setViewing(null); openEdit(activity); }}>Editar actividad</button>}
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
 
       {modalOpen && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeModal(); }}>
