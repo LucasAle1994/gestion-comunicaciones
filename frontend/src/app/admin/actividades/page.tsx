@@ -140,8 +140,13 @@ export default function ActivitiesPage() {
     if (!activityId) return;
     const activity = activities.find((item) => item.id === activityId);
     if (!activity) return;
-    setViewing(activity);
-    window.history.replaceState(null, "", "/admin/actividades");
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setViewing(activity);
+      window.history.replaceState(null, "", "/admin/actividades");
+    });
+    return () => { active = false; };
   }, [activities]);
 
   const filtered = useMemo(() => {
