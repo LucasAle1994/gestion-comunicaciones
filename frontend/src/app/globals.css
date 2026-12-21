@@ -447,3 +447,16 @@ h1 { max-width: 540px; margin: 0; font-size: clamp(36px, 7vw, 58px); font-weight
   .calendar-notification-copy { min-width: calc(100% - 45px); }
   .calendar-notification-row > .button { margin-left: 42px; }
 }
+
+
+/* Activity occurrences */
+.occurrence-editor { display: grid; gap: 12px; margin: 5px 0 8px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #fafbfc; }
+.occurrence-editor-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.occurrence-editor-heading strong { color: var(--ink); font-size: 13px; }
+.occurrence-editor-heading .field-hint { margin: 4px 0 0; }
+.occurrence-row { position: relative; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.occurrence-remove { justify-self: end; }
+@media (max-width: 640px) {
+  .occurrence-editor-heading { align-items: stretch; flex-direction: column; }
+  .occurrence-editor-heading .button { width: 100%; }
+}
