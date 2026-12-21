@@ -182,4 +182,173 @@ describe('DiffusionRequestsService', () => {
       'worker-1',
     )).rejects.toThrow('Solo podés actualizar solicitudes que te fueron asignadas.');
   });
+  it('starts a requested website publication in pending approval without changing the operational status', async () => {
+    const department = { id: 'department-public', name: 'Ministerio Joven' };
+    const saved = {
+      id: 'request-public',
+      department,
+      createdBy: { id: 'user-1', displayName: 'Referente' },
+      assignedTo: null,
+      title: 'Encuentro abierto',
+      description: 'Invitación abierta para toda la comunidad.',
+      objective: 'Invitar a la comunidad.',
+      contactName: 'María Pérez',
+      contactPhone: '+54 381 555 1234',
+      contactEmail: 'maria@example.com',
+      eventDate: '2027-01-20',
+      eventTime: null,
+      location: 'Iglesia',
+      targetAudience: 'Comunidad',
+      openToPublic: true,
+      publicationText: 'Te invitamos al encuentro.',
+      publishToWebsite: true,
+      publicationStatus: 'pending_approval',
+      publicationApprovedAt: null,
+      publicationApprovedBy: null,
+      publishedAt: null,
+      externalPublicationId: null,
+      requiredInformation: null,
+      requestType: 'announcement',
+      desiredDate: null,
+      status: DiffusionRequestStatus.SUBMITTED,
+      communicationsNotes: null,
+      attachments: [],
+      updates: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    repository.findActiveDepartment.mockResolvedValue(department);
+    repository.save.mockImplementation(async (value) => value);
+    repository.findById.mockResolvedValue(saved);
+
+    const result = await service.create({
+      departmentId: department.id,
+      title: saved.title,
+      description: saved.description,
+      objective: saved.objective,
+      contactName: saved.contactName,
+      contactPhone: saved.contactPhone,
+      contactEmail: saved.contactEmail,
+      eventDate: saved.eventDate,
+      location: saved.location,
+      targetAudience: saved.targetAudience,
+      openToPublic: true,
+      publicationText: saved.publicationText,
+      publishToWebsite: true,
+      requestType: 'announcement' as never,
+    }, 'user-1');
+
+    expect(result.publicationStatus).toBe('pending_approval');
+    expect(result.status).toBe(DiffusionRequestStatus.SUBMITTED);
+  });
+
+  it('does not allow requesting website publication for an internal activity', async () => {
+    repository.findActiveDepartment.mockResolvedValue({ id: 'department-1', name: 'Música' });
+    await expect(service.create({
+      departmentId: 'department-1',
+      title: 'Actividad interna',
+      description: 'Una actividad solo para miembros de la iglesia.',
+      objective: 'Organizar a los participantes.',
+      contactName: 'María Pérez',
+      contactPhone: '+54 381 555 1234',
+      contactEmail: 'maria@example.com',
+      eventDate: '2027-01-20',
+      location: 'Iglesia',
+      targetAudience: 'Miembros',
+      openToPublic: false,
+      publicationText: 'Texto público',
+      publishToWebsite: true,
+      requestType: 'announcement' as never,
+    }, 'user-1')).rejects.toThrow('Solo se puede solicitar publicación web para actividades abiertas al público.');
+  });
+
+  it('approves website publication without changing the operational request status and records the decision', async () => {
+    const request = {
+      id: 'request-approval',
+      department: { id: 'department-1', name: 'Jóvenes' },
+      createdBy: { id: 'user-1', displayName: 'Referente' },
+      assignedTo: null,
+      title: 'Encuentro abierto',
+      description: 'Descripción del encuentro.',
+      objective: 'Invitar.',
+      contactName: 'María',
+      contactPhone: '381000000',
+      contactEmail: 'maria@example.com',
+      eventDate: '2027-01-20',
+      eventTime: null,
+      location: 'Iglesia',
+      targetAudience: 'Comunidad',
+      openToPublic: true,
+      publicationText: 'Texto de publicación',
+      publishToWebsite: true,
+      publicationStatus: 'pending_approval',
+      publicationApprovedAt: null,
+      publicationApprovedBy: null,
+      publishedAt: null,
+      requiredInformation: null,
+      requestType: 'announcement',
+      desiredDate: null,
+      status: DiffusionRequestStatus.REVIEWING,
+      communicationsNotes: null,
+      attachments: [],
+      updates: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    repository.findById.mockResolvedValue(request);
+    repository.saveRequestAndUpdate.mockImplementation(async (value) => value);
+
+    const result = await service.decideWebsitePublication(request.id, true, 'director-1');
+
+    expect(result.publicationStatus).toBe('approved');
+    expect(result.publicationApprovedBy).toBeUndefined();
+    expect(result.status).toBe(DiffusionRequestStatus.REVIEWING);
+    expect(repository.saveRequestAndUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ publicationStatus: 'approved', publicationApprovedBy: { id: 'director-1' } }),
+      expect.objectContaining({ type: 'publication_decision', message: expect.stringContaining('aprobada') }),
+    );
+  });
+
+  it('rejects a website publication decision when no publication was requested', async () => {
+    repository.findById.mockResolvedValue({
+      id: 'request-no-web',
+      publishToWebsite: false,
+      publicationStatus: 'not_requested',
+    });
+    await expect(service.decideWebsitePublication('request-no-web', true, 'director-1'))
+      .rejects.toThrow('La solicitud no está pendiente de aprobación para la web institucional.');
+  });
+
+  it('returns only approved publication fields and public image attachments from the website queue', async () => {
+    repository.findWebsitePublicationQueue.mockResolvedValue([{
+      id: 'request-queue',
+      title: 'Encuentro comunitario',
+      publicationText: 'Te esperamos.',
+      publishToWebsite: true,
+      publicationStatus: 'approved',
+      publicationApprovedAt: new Date(),
+      publishedAt: null,
+      eventDate: '2027-01-20',
+      eventTime: '18:00',
+      location: 'Iglesia',
+      targetAudience: 'Comunidad',
+      department: { name: 'Jóvenes' },
+      contactPhone: 'dato-privado',
+      communicationsNotes: 'nota interna',
+      attachments: [
+        { id: 'image-1', originalName: 'flyer.png', mimeType: 'image/png', secureUrl: 'https://cdn.example/flyer.png' },
+        { id: 'pdf-1', originalName: 'interno.pdf', mimeType: 'application/pdf', secureUrl: 'https://cdn.example/interno.pdf' },
+      ],
+    }]);
+    authorization.assertPermissions.mockResolvedValue(undefined);
+
+    const result = await service.listWebsitePublicationQueue('director-1');
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).not.toHaveProperty('contactPhone');
+    expect(result[0]).not.toHaveProperty('communicationsNotes');
+    expect(result[0].attachments).toHaveLength(1);
+    expect(result[0].attachments[0].mimeType).toBe('image/png');
+  });
+
 });
