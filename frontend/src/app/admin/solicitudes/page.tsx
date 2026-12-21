@@ -6,6 +6,7 @@ import { ApiError, apiRequest } from "@/lib/api-client";
 
 type RequestStatus = "submitted" | "reviewing" | "in_progress" | "needs_information" | "completed" | "rejected";
 type RequestType = "social_media" | "graphic_design" | "video" | "photography" | "announcement" | "event_coverage" | "other";
+type PublicationStatus = "not_requested" | "pending_approval" | "approved" | "rejected" | "published";
 interface DepartmentOption { id: string; name: string }
 interface AssigneeOption { id: string; displayName: string; email: string }
 interface DiffusionRequest {
@@ -25,6 +26,11 @@ interface DiffusionRequest {
   targetAudience: string;
   openToPublic: boolean;
   publicationText: string | null;
+  publishToWebsite: boolean;
+  publicationStatus: PublicationStatus;
+  publicationApprovedAt: string | null;
+  publishedAt: string | null;
+  canManagePublication: boolean;
   requiredInformation: string | null;
   status: RequestStatus;
   createdBy: { id: string; displayName: string };
@@ -34,20 +40,20 @@ interface DiffusionRequest {
   canAssign: boolean;
   canUpdateStatus: boolean;
   attachments: { id: string; originalName: string; mimeType: string; fileSize: number; secureUrl: string; createdAt: string }[];
-  updates?: { id: string; type: 'note' | 'status_changed' | 'assigned'; message: string; previousStatus: RequestStatus | null; newStatus: RequestStatus | null; createdBy: { id: string; displayName: string }; createdAt: string }[];
+  updates?: { id: string; type: 'note' | 'status_changed' | 'assigned' | 'publication_decision'; message: string; previousStatus: RequestStatus | null; newStatus: RequestStatus | null; createdBy: { id: string; displayName: string }; createdAt: string }[];
   canAddUpdate: boolean;
 }
 type RequestForm = {
   departmentId: string; title: string; description: string; objective: string;
   contactName: string; contactPhone: string; contactEmail: string;
   eventDate: string; eventTime: string; location: string; targetAudience: string;
-  openToPublic: boolean; publicationText: string; requiredInformation: string;
+  openToPublic: boolean; publicationText: string; publishToWebsite: boolean; requiredInformation: string;
   requestType: RequestType; desiredDate: string;
 };
 const emptyForm: RequestForm = {
   departmentId: "", title: "", description: "", objective: "",
   contactName: "", contactPhone: "", contactEmail: "", eventDate: "", eventTime: "",
-  location: "", targetAudience: "", openToPublic: false, publicationText: "",
+  location: "", targetAudience: "", openToPublic: false, publicationText: "", publishToWebsite: false,
   requiredInformation: "", requestType: "social_media", desiredDate: "",
 };
 
@@ -162,6 +168,7 @@ export default function DiffusionRequestsPage() {
           targetAudience: form.targetAudience.trim(),
           openToPublic: form.openToPublic,
           publicationText: form.publicationText.trim() || undefined,
+          publishToWebsite: form.publishToWebsite,
           requiredInformation: form.requiredInformation.trim() || undefined,
           requestType: form.requestType,
           desiredDate: form.desiredDate || undefined,
@@ -220,6 +227,19 @@ export default function DiffusionRequestsPage() {
       await loadRequests();
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : "No se pudo actualizar el estado.");
+    } finally { setBusyId(""); }
+  }
+
+  async function decideWebsitePublication(requestId: string, approved: boolean) {
+    setBusyId(requestId); setError(""); setNotice("");
+    try {
+      await apiRequest<DiffusionRequest>(`admin/diffusion-requests/${requestId}/website-publication`, {
+        method: "PATCH", body: JSON.stringify({ approved }),
+      });
+      setNotice(approved ? "La publicación fue aprobada para la web institucional." : "La publicación fue rechazada.");
+      await loadRequests();
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : "No se pudo registrar la decisión de publicación.");
     } finally { setBusyId(""); }
   }
 
@@ -298,6 +318,24 @@ export default function DiffusionRequestsPage() {
                     <span>Solicitó: {item.createdBy.displayName}</span>
                     {item.desiredDate && <span>Fecha solicitada: {new Date(`${item.desiredDate}T12:00:00`).toLocaleDateString("es-AR")}</span>}
                   </div>
+                  {item.publishToWebsite && (
+                    <div className="request-meta request-publication-status">
+                      <strong>Publicación web:</strong>
+                      <span>{({
+                        pending_approval: "Pendiente de aprobación",
+                        approved: "Aprobada para publicar",
+                        rejected: "No aprobada",
+                        published: "Publicada",
+                        not_requested: "No solicitada",
+                      } as Record<PublicationStatus, string>)[item.publicationStatus]}</span>
+                    </div>
+                  )}
+                  {item.canManagePublication && item.publicationStatus === "pending_approval" && (
+                    <div className="request-actions">
+                      <button className="button button-primary" type="button" disabled={busyId === item.id} onClick={() => void decideWebsitePublication(item.id, true)}>Aprobar para la web</button>
+                      <button className="button button-secondary" type="button" disabled={busyId === item.id} onClick={() => void decideWebsitePublication(item.id, false)}>Rechazar publicación</button>
+                    </div>
+                  )}
                   {item.attachments?.length > 0 && (
                     <div className="request-meta">
                       <strong>Archivos adjuntos</strong>
@@ -394,6 +432,10 @@ export default function DiffusionRequestsPage() {
             <h3>Material para difusión</h3>
             <label htmlFor="request-publication-text">Texto que desean publicar</label>
             <textarea id="request-publication-text" rows={3} maxLength={3000} value={form.publicationText} onChange={(event) => setForm({ ...form, publicationText: event.target.value })} />
+            <label className="request-public-toggle">
+              <input type="checkbox" checked={form.publishToWebsite} disabled={!form.openToPublic} onChange={(event) => setForm({ ...form, publishToWebsite: event.target.checked })} />
+              Solicitar publicación en la web institucional (requiere actividad abierta al público y texto de publicación)
+            </label>
             <label htmlFor="request-required-info">Información que debe aparecer obligatoriamente</label>
             <textarea id="request-required-info" rows={2} maxLength={2000} value={form.requiredInformation} onChange={(event) => setForm({ ...form, requiredInformation: event.target.value })} />
             <label htmlFor="request-attachments">Fotografías, diseños o documentos (hasta 10 archivos)</label>
