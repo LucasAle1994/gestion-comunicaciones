@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { ApiError, apiRequest } from "@/lib/api-client";
 
-type EventStatus = "scheduled" | "completed" | "cancelled";
+type EventStatus = "scheduled" | "planned" | "confirmed" | "completed" | "cancelled";
 type CalendarView = "month" | "week";
 interface CalendarEvent {
   id: string;
@@ -53,7 +53,8 @@ const emptyForm: EventForm = {
   title: "", description: "", startsAt: "", endsAt: "", allDay: false, location: "", category: "",
 };
 const statusLabels: Record<EventStatus, string> = {
-  scheduled: "Programado", completed: "Realizado", cancelled: "Cancelado",
+  scheduled: "Programado", planned: "En planificación", confirmed: "Confirmada",
+  completed: "Realizado", cancelled: "Cancelado",
 };
 
 function localInput(value: string): string {
@@ -290,7 +291,7 @@ export default function CalendarPage() {
 
       <div className="calendar-summary">
         <article className="summary-card"><span className="summary-label">Eventos visibles</span><strong>{events.length}</strong><span className="summary-caption">Según tus permisos</span></article>
-        <article className="summary-card"><span className="summary-label">Programados</span><strong>{events.filter((event) => event.status === "scheduled").length}</strong><span className="summary-caption">Pendientes de realizar</span></article>
+        <article className="summary-card"><span className="summary-label">Programados</span><strong>{events.filter((event) => ["scheduled", "planned", "confirmed"].includes(event.status)).length}</strong><span className="summary-caption">Pendientes de realizar</span></article>
         <article className="summary-card"><span className="summary-label">Mis recordatorios</span><strong>{reminders.length}</strong><span className="summary-caption">Avisos personales activos</span></article>
       </div>
 
@@ -308,7 +309,7 @@ export default function CalendarPage() {
           <input aria-label="Buscar eventos" placeholder="Buscar evento, lugar o departamento" value={search} onChange={(event) => setSearch(event.target.value)} />
           <select aria-label="Filtrar por categoría" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option value="all">Todas las categorías</option>{categories.map((category) => <option key={category} value={category}>{category}</option>)}</select>
           <select aria-label="Filtrar por departamento" value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)}><option value="all">Todos los departamentos</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select>
-          <select aria-label="Filtrar por estado" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}><option value="all">Todos los estados</option><option value="scheduled">Programados</option><option value="completed">Realizados</option><option value="cancelled">Cancelados</option></select>
+          <select aria-label="Filtrar por estado" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}><option value="all">Todos los estados</option><option value="scheduled">Eventos programados</option><option value="planned">En planificación</option><option value="confirmed">Confirmadas</option><option value="completed">Realizados</option><option value="cancelled">Cancelados</option></select>
         </div>
         <div className={`calendar-grid ${view === "week" ? "calendar-grid-week" : ""}`}>
           {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((day) => <div className="calendar-weekday" key={day}>{day}</div>)}
@@ -337,7 +338,7 @@ export default function CalendarPage() {
 
       <section className="data-panel calendar-upcoming-panel">
         <div className="panel-heading"><div><h2>Próximos eventos</h2><p>Acciones rápidas y recordatorios individuales.</p></div></div>
-        {filtered.filter((event) => event.status === "scheduled").sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, 8).map((event) => <article className="calendar-upcoming-row" key={event.id}>
+        {filtered.filter((event) => ["scheduled", "planned", "confirmed"].includes(event.status)).sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, 8).map((event) => <article className="calendar-upcoming-row" key={event.id}>
           <div className="calendar-upcoming-date"><strong>{new Intl.DateTimeFormat("es-AR", { day: "2-digit" }).format(new Date(event.startsAt))}</strong><span>{new Intl.DateTimeFormat("es-AR", { month: "short" }).format(new Date(event.startsAt))}</span></div>
           <div className="calendar-upcoming-copy"><strong>{event.title}</strong><span>{formatDate(event.startsAt)}{event.location ? ` · ${event.location}` : ""}{event.category ? ` · ${event.category}` : ""}</span></div>
           <div className="calendar-reminder-create"><input aria-label={`Fecha del recordatorio para ${event.title}`} type="datetime-local" value={reminderInputs[event.id] ?? ""} onChange={(change) => setReminderInputs((current) => ({ ...current, [event.id]: change.target.value }))} /><button className="button button-secondary" disabled={busyId === event.id || !reminderInputs[event.id]} onClick={() => scheduleReminder(event)}>Programar aviso</button></div>
