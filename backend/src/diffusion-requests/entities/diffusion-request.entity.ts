@@ -23,9 +23,12 @@ import { DiffusionRequestUpdate } from './diffusion-request-update.entity';
 @Index('IDX_diffusion_requests_assigned_status', ['assignedTo', 'status'])
 @Index('IDX_diffusion_requests_status_created', { synchronize: false })
 @Check('CK_diffusion_requests_status', '"status" IN (\'submitted\', \'reviewing\', \'in_progress\', \'needs_information\', \'completed\', \'rejected\')')
+@Check('CK_diffusion_requests_publication_status', '"publication_status" IN (\\'not_requested\\', \\'pending_approval\\', \\'approved\\', \\'rejected\\', \\'published\\')')
 @Check('CK_diffusion_requests_type', '"request_type" IN (\'social_media\', \'graphic_design\', \'video\', \'photography\', \'announcement\', \'event_coverage\', \'other\')')
 @Check('CK_diffusion_requests_title_not_empty', 'length(trim("title")) > 0')
 @Check('CK_diffusion_requests_description_not_empty', 'length(trim("description")) > 0')
+export type WebsitePublicationStatus = 'not_requested' | 'pending_approval' | 'approved' | 'rejected' | 'published';
+
 export class DiffusionRequest {
   @PrimaryColumn('uuid')
   @ApiProperty({ description: 'Id.' })
@@ -93,6 +96,31 @@ export class DiffusionRequest {
   @Column({ name: 'publication_text', type: 'text', nullable: true })
   @ApiProperty({ description: 'Publication Text.', nullable: true })
   publicationText!: string | null;
+
+  @Column({ name: 'publish_to_website', type: 'boolean', default: false })
+  @ApiProperty({ description: 'Indica si se solicitó publicación en la web institucional.' })
+  publishToWebsite!: boolean;
+
+  @Column({ name: 'publication_status', type: 'varchar', length: 24, default: 'not_requested' })
+  @ApiProperty({ description: 'Estado independiente de la publicación web.' })
+  publicationStatus!: WebsitePublicationStatus;
+
+  @Column({ name: 'publication_approved_at', type: 'timestamptz', nullable: true })
+  @ApiProperty({ description: 'Fecha de aprobación para la web.', nullable: true })
+  publicationApprovedAt!: Date | null;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'publication_approved_by_user_id', foreignKeyConstraintName: 'FK_diffusion_requests_publication_approved_by' })
+  @ApiProperty({ description: 'Usuario que aprobó la publicación.', nullable: true })
+  publicationApprovedBy!: User | null;
+
+  @Column({ name: 'published_at', type: 'timestamptz', nullable: true })
+  @ApiProperty({ description: 'Fecha de publicación externa.', nullable: true })
+  publishedAt!: Date | null;
+
+  @Column({ name: 'external_publication_id', type: 'varchar', length: 160, nullable: true })
+  @ApiProperty({ description: 'Identificador de publicación en la web institucional.', nullable: true })
+  externalPublicationId!: string | null;
 
   @Column({ name: 'required_information', type: 'text', nullable: true })
   @ApiProperty({ description: 'Required Information.', nullable: true })
