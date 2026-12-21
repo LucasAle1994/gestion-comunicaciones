@@ -2,13 +2,13 @@
 
 :root {
   color-scheme: light;
-  --page: #f3f5f8;
+  --page: #f5f6f7;
   --surface: #ffffff;
-  --ink: #17263d;
-  --muted: #657184;
-  --line: #e5e9ef;
-  --accent: #315b8a;
-  --accent-soft: #eaf1f8;
+  --ink: #202832;
+  --muted: #69737e;
+  --line: #e7e9ec;
+  --accent: #425b70;
+  --accent-soft: #edf1f3;
 }
 
 * { box-sizing: border-box; }
@@ -190,7 +190,7 @@ h1 { max-width: 540px; margin: 0; font-size: clamp(36px, 7vw, 58px); font-weight
 .dashboard-heading .overline { margin: 0 0 8px; }
 .dashboard-heading h1 { font-size: 32px; letter-spacing: -.04em; }
 .dashboard-label { padding: 7px 11px; border: 1px solid var(--line); border-radius: 7px; background: white; color: #687587; font-size: 11px; font-weight: 650; white-space: nowrap; }
-.dashboard-welcome { display: flex; align-items: center; justify-content: space-between; gap: 28px; padding: 29px 32px; border: 1px solid #dce5ee; border-radius: 13px; background: linear-gradient(110deg, #fff 0%, #f2f6fa 100%); }
+.dashboard-welcome { display: flex; align-items: center; justify-content: space-between; gap: 28px; padding: 29px 32px; border: 1px solid #dce5ee; border-radius: 13px; background: #fff; }
 .dashboard-welcome > div:first-child { max-width: 660px; }
 .dashboard-kicker { margin: 0 0 11px; color: var(--accent); font-size: 10px; font-weight: 800; letter-spacing: .13em; }
 .dashboard-welcome h2 { margin: 0; color: var(--ink); font-size: clamp(21px, 3vw, 27px); letter-spacing: -.035em; }
