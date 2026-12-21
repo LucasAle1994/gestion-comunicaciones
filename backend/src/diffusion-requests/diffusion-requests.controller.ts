@@ -27,6 +27,7 @@ import { AssignDiffusionRequestDto } from './dto/assign-diffusion-request.dto';
 import { CreateDiffusionRequestDto } from './dto/create-diffusion-request.dto';
 import { UpdateDiffusionRequestStatusDto } from './dto/update-diffusion-request-status.dto';
 import { CreateDiffusionRequestUpdateDto } from './dto/create-diffusion-request-update.dto';
+import { UpdateWebsitePublicationDto } from './dto/update-website-publication.dto';
 import { DiffusionRequestsService } from './diffusion-requests.service';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import type { UploadedDiffusionFile } from './uploaded-diffusion-file.type';
@@ -104,6 +105,22 @@ export class DiffusionRequestsController {
     @CurrentUser() actor: NonNullable<AuthenticatedRequest['user']>,
   ) {
     return this.requests.uploadAttachments(requestId, files ?? [], actor.id);
+  }
+
+  @Get('website-publication-queue')
+  @ApiOperation({ summary: 'Lista contenido aprobado y pendiente de publicación en la web institucional' })
+  listWebsitePublicationQueue(@CurrentUser() actor: NonNullable<AuthenticatedRequest['user']>) {
+    return this.requests.listWebsitePublicationQueue(actor.id);
+  }
+
+  @Patch(':requestId/website-publication')
+  @ApiOperation({ summary: 'Aprueba o rechaza la publicación web sin modificar el estado operativo' })
+  updateWebsitePublication(
+    @Param('requestId', new ParseUUIDPipe()) requestId: string,
+    @Body() dto: UpdateWebsitePublicationDto,
+    @CurrentUser() actor: NonNullable<AuthenticatedRequest['user']>,
+  ) {
+    return this.requests.decideWebsitePublication(requestId, dto.approved, actor.id);
   }
 
   @Get(':requestId')
