@@ -6,12 +6,15 @@ Aplicación privada para organizar el trabajo del Ministerio de Comunicaciones. 
 
 - Recibir y administrar solicitudes de difusión enviadas por departamentos y ministerios.
 - Revisar, aprobar, rechazar y dar seguimiento a las solicitudes.
+- Solicitar por separado la publicación de una actividad en la web institucional.
+- Mantener un estado editorial independiente: pendiente de aprobación, aprobada, rechazada o publicada.
+- Consultar una cola autenticada con contenido aprobado y campos públicos mínimos, sin datos de contacto ni notas internas.
 - Organizar actividades y sus jornadas, responsables, estados y observaciones.
 - Planificar eventos y consultar una agenda compartida.
 - Programar recordatorios personales y recibir notificaciones internas.
 - Administrar departamentos, usuarios y permisos.
 
-Las solicitudes aprobadas podrán integrarse posteriormente con la web institucional mediante una API o mecanismo de publicación definido por separado. La aprobación en este sistema no implica publicación automática.
+Las solicitudes aprobadas quedan disponibles en una cola interna autenticada (`GET /api/v1/admin/diffusion-requests/website-publication-queue`) con un contrato de datos públicos mínimo. La web institucional todavía no consume esa cola: la integración entre repositorios requerirá definir autenticación servidor a servidor y registrar la publicación externa. La aprobación en este sistema no implica publicación automática.
 
 ## Aplicaciones
 
