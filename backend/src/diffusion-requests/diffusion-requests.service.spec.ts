@@ -16,6 +16,7 @@ describe('DiffusionRequestsService', () => {
     saveAttachments: ReturnType<typeof vi.fn>;
     saveUpdate: ReturnType<typeof vi.fn>;
     saveRequestAndUpdate: ReturnType<typeof vi.fn>;
+    findWebsitePublicationQueue: ReturnType<typeof vi.fn>;
   };
   let authorization: {
     hasPermissions: ReturnType<typeof vi.fn>;
@@ -35,6 +36,7 @@ describe('DiffusionRequestsService', () => {
       saveAttachments: vi.fn(async (items) => items),
       saveUpdate: vi.fn(async (update) => ({ ...update, createdAt: new Date() })),
       saveRequestAndUpdate: vi.fn(async (request) => request),
+      findWebsitePublicationQueue: vi.fn(),
     };
     authorization = {
       hasPermissions: vi.fn().mockResolvedValue(false),
