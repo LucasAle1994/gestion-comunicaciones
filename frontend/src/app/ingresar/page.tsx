@@ -18,7 +18,7 @@ export default function LoginPage() {
     try {
       await login(email.trim(), password);
       const next = new URLSearchParams(window.location.search).get("next");
-      router.replace(next?.startsWith("/admin") ? next : "/admin/usuarios");
+      router.replace(next?.startsWith("/admin") ? next : "/admin");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo iniciar sesión.");
     } finally {
