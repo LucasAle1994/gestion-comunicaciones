@@ -88,7 +88,7 @@ function occurrenceRangesOverlap(a: { startsAt: string; endsAt: string }, b: { s
   if (Number.isNaN(aStart) || Number.isNaN(bStart)) return false;
   const aEnd = a.endsAt ? new Date(a.endsAt).getTime() : null;
   const bEnd = b.endsAt ? new Date(b.endsAt).getTime() : null;
-  if (aEnd !== null && Number.isNaN(aEnd) || bEnd !== null && Number.isNaN(bEnd)) return false;
+  if ((aEnd !== null && Number.isNaN(aEnd)) || (bEnd !== null && Number.isNaN(bEnd))) return false;
   if (aEnd !== null && bEnd !== null) return aStart < bEnd && bStart < aEnd;
   return aStart === bStart;
 }
