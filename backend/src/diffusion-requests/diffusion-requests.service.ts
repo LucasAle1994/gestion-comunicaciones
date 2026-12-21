@@ -175,14 +175,6 @@ export class DiffusionRequestsService {
       location: request.location,
       targetAudience: request.targetAudience,
       department: { name: request.department.name },
-      attachments: (request.attachments ?? [])
-        .filter((attachment) => ['image/jpeg', 'image/png', 'image/webp'].includes(attachment.mimeType))
-        .map((attachment) => ({
-          id: attachment.id,
-          originalName: attachment.originalName,
-          mimeType: attachment.mimeType,
-          secureUrl: attachment.secureUrl,
-        })),
     }));
   }
 
