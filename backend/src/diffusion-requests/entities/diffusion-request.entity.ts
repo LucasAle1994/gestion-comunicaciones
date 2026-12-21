@@ -18,17 +18,17 @@ import { DiffusionRequestType } from '../enums/diffusion-request-type.enum';
 import { DiffusionRequestAttachment } from './diffusion-request-attachment.entity';
 import { DiffusionRequestUpdate } from './diffusion-request-update.entity';
 
+export type WebsitePublicationStatus = 'not_requested' | 'pending_approval' | 'approved' | 'rejected' | 'published';
+
 @Entity({ name: 'diffusion_requests' })
 @Index('IDX_diffusion_requests_department_created', { synchronize: false })
 @Index('IDX_diffusion_requests_assigned_status', ['assignedTo', 'status'])
 @Index('IDX_diffusion_requests_status_created', { synchronize: false })
 @Check('CK_diffusion_requests_status', '"status" IN (\'submitted\', \'reviewing\', \'in_progress\', \'needs_information\', \'completed\', \'rejected\')')
-@Check('CK_diffusion_requests_publication_status', '"publication_status" IN (\\'not_requested\\', \\'pending_approval\\', \\'approved\\', \\'rejected\\', \\'published\\')')
+@Check('CK_diffusion_requests_publication_status', '"publication_status" IN (\'not_requested\', \'pending_approval\', \'approved\', \'rejected\', \'published\')')
 @Check('CK_diffusion_requests_type', '"request_type" IN (\'social_media\', \'graphic_design\', \'video\', \'photography\', \'announcement\', \'event_coverage\', \'other\')')
 @Check('CK_diffusion_requests_title_not_empty', 'length(trim("title")) > 0')
 @Check('CK_diffusion_requests_description_not_empty', 'length(trim("description")) > 0')
-export type WebsitePublicationStatus = 'not_requested' | 'pending_approval' | 'approved' | 'rejected' | 'published';
-
 export class DiffusionRequest {
   @PrimaryColumn('uuid')
   @ApiProperty({ description: 'Id.' })
