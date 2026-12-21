@@ -49,8 +49,8 @@ export class AddActivityOccurrenceReminders1797552000000 implements MigrationInt
           OR EXISTS (SELECT 1 FROM "calendar_notifications" WHERE "activity_occurrence_id" IS NOT NULL) THEN
           RAISE EXCEPTION 'Cannot remove activity occurrence reminders while occurrence reminders or notifications exist.';
         END IF;
-      END
-      $$
+      END;
+      $
     `);
 
     await queryRunner.query('DROP INDEX "IDX_calendar_event_reminders_occurrence"');
