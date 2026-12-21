@@ -40,6 +40,14 @@ export class DiffusionRequestsRepository {
     });
   }
 
+  findWebsitePublicationQueue(): Promise<DiffusionRequest[]> {
+    return this.requests.find({
+      where: { publishToWebsite: true, publicationStatus: 'approved' },
+      relations: { department: true, attachments: true },
+      order: { publicationApprovedAt: 'ASC' },
+    });
+  }
+
   findActiveDepartment(id: string): Promise<Department | null> {
     return this.departments.findOne({ where: { id, isActive: true } });
   }
