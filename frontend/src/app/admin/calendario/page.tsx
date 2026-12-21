@@ -246,7 +246,10 @@ export default function CalendarPage() {
     if (!value) { setError("Elegí fecha y hora para el recordatorio."); return; }
     setBusyId(event.id); setError(""); setNotice("");
     try {
-      await apiRequest(`admin/calendar/events/${event.id}/reminders`, {
+      const reminderPath = event.source?.type === "activity" && event.source.occurrenceId
+        ? `admin/calendar/occurrences/${event.source.occurrenceId}/reminders`
+        : `admin/calendar/events/${event.id}/reminders`;
+      await apiRequest(reminderPath, {
         method: "POST", body: JSON.stringify({ scheduledAt: iso(value) }),
       });
       setReminderInputs((current) => ({ ...current, [event.id]: "" }));
