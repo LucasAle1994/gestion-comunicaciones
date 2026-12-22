@@ -24,7 +24,7 @@ export type WebsitePublicationStatus = 'not_requested' | 'pending_approval' | 'a
 @Index('IDX_diffusion_requests_department_created', { synchronize: false })
 @Index('IDX_diffusion_requests_assigned_status', ['assignedTo', 'status'])
 @Index('IDX_diffusion_requests_status_created', { synchronize: false })
-@Index('IDX_diffusion_requests_publication_queue', ['publishToWebsite', 'publicationStatus'], { synchronize: false })
+@Index('IDX_diffusion_requests_publication_queue', ['publishToWebsite', 'publicationStatus'])
 @Check('CK_diffusion_requests_status', '"status" IN (\'submitted\', \'reviewing\', \'in_progress\', \'needs_information\', \'completed\', \'rejected\')')
 @Check('CK_diffusion_requests_publication_status', '"publication_status" IN (\'not_requested\', \'pending_approval\', \'approved\', \'rejected\', \'published\')')
 @Check('CK_diffusion_requests_type', '"request_type" IN (\'social_media\', \'graphic_design\', \'video\', \'photography\', \'announcement\', \'event_coverage\', \'other\')')
