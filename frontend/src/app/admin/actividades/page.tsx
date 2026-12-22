@@ -25,7 +25,10 @@ interface Activity {
   canArchive: boolean;
   createdAt: string;
   updatedAt: string;
+  occurrences?: Array<{ id: string; startsAt: string; endsAt: string | null; status: ActivityStatus; notes?: string | null }>;
 }
+type OccurrenceDraft = { id?: string; startsAt: string; endsAt: string; status: ActivityStatus; notes: string };
+
 type ActivityForm = {
   departmentId: string;
   title: string;
@@ -79,6 +82,17 @@ function formatDate(value: string): string {
   }).format(new Date(value));
 }
 
+function occurrenceRangesOverlap(a: { startsAt: string; endsAt: string }, b: { startsAt: string; endsAt: string }): boolean {
+  const aStart = new Date(a.startsAt).getTime();
+  const bStart = new Date(b.startsAt).getTime();
+  if (Number.isNaN(aStart) || Number.isNaN(bStart)) return false;
+  const aEnd = a.endsAt ? new Date(a.endsAt).getTime() : null;
+  const bEnd = b.endsAt ? new Date(b.endsAt).getTime() : null;
+  if ((aEnd !== null && Number.isNaN(aEnd)) || (bEnd !== null && Number.isNaN(bEnd))) return false;
+  if (aEnd !== null && bEnd !== null) return aStart < bEnd && bStart < aEnd;
+  return aStart === bStart;
+}
+
 export default function ActivitiesPage() {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [departments, setDepartments] = useState<DepartmentOption[]>([]);
@@ -91,7 +105,9 @@ export default function ActivitiesPage() {
   const [notice, setNotice] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Activity | null>(null);
+  const [viewing, setViewing] = useState<Activity | null>(null);
   const [form, setForm] = useState<ActivityForm>(emptyForm);
+  const [occurrences, setOccurrences] = useState<OccurrenceDraft[]>([{ startsAt: "", endsAt: "", status: "planned", notes: "" }]);
 
   async function loadActivities() {
     try {
@@ -119,6 +135,20 @@ export default function ActivitiesPage() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    const activityId = new URLSearchParams(window.location.search).get("activityId");
+    if (!activityId) return;
+    const activity = activities.find((item) => item.id === activityId);
+    if (!activity) return;
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setViewing(activity);
+      window.history.replaceState(null, "", "/admin/actividades");
+    });
+    return () => { active = false; };
+  }, [activities]);
+
   const filtered = useMemo(() => {
     const normalized = search.trim().toLocaleLowerCase();
     return activities.filter((activity) => {
@@ -139,9 +169,32 @@ export default function ActivitiesPage() {
     completed: activities.filter((item) => item.status === "completed").length,
   }), [activities]);
 
+  const overlapWarnings = useMemo(() => {
+    const warnings = new Set<string>();
+    const existing = activities.filter((activity) => activity.id !== editing?.id);
+    occurrences.forEach((draft, index) => {
+      if (!draft.startsAt) return;
+      for (const activity of existing) {
+        const dates = activity.occurrences?.length ? activity.occurrences : [{ startsAt: activity.startAt, endsAt: activity.endAt }];
+        for (const item of dates) {
+          if (occurrenceRangesOverlap(draft, { startsAt: item.startsAt, endsAt: item.endsAt ?? "" })) {
+            warnings.add(`Jornada ${index + 1} coincide con “${activity.title}” (${activity.department.name}).`);
+          }
+        }
+      }
+      occurrences.slice(index + 1).forEach((other, offset) => {
+        if (other.startsAt && occurrenceRangesOverlap(draft, other)) {
+          warnings.add(`Las jornadas ${index + 1} y ${index + offset + 2} se superponen entre sí.`);
+        }
+      });
+    });
+    return Array.from(warnings);
+  }, [activities, editing, occurrences]);
+
   function openCreate() {
     setEditing(null);
     setForm({ ...emptyForm, departmentId: departments[0]?.id ?? "" });
+    setOccurrences([{ startsAt: "", endsAt: "", status: "planned", notes: "" }]);
     setError("");
     setNotice("");
     setModalOpen(true);
@@ -149,6 +202,7 @@ export default function ActivitiesPage() {
 
   function openEdit(activity: Activity) {
     setEditing(activity);
+    setOccurrences((activity.occurrences?.length ? activity.occurrences : [{ id: undefined, startsAt: activity.startAt, endsAt: activity.endAt, status: activity.status, notes: null }]).map((item) => ({ id: item.id, startsAt: toDateTimeLocal(item.startsAt), endsAt: toDateTimeLocal(item.endsAt), status: item.status, notes: item.notes ?? "" })));
     setForm({
       departmentId: activity.department.id,
       title: activity.title,
@@ -177,26 +231,46 @@ export default function ActivitiesPage() {
     setError("");
     setNotice("");
     try {
-      const payload = {
+      const activityPayload = {
         title: form.title.trim(),
         description: form.description.trim(),
         category: form.category.trim(),
-        startAt: toIso(form.startAt),
-        endAt: form.endAt ? toIso(form.endAt) : null,
         location: form.location.trim(),
         visibility: form.visibility,
         ...(editing ? { status: form.status } : { departmentId: form.departmentId }),
       };
       if (editing) {
         await apiRequest<Activity>(`admin/activities/${editing.id}`, {
-          method: "PATCH",
-          body: JSON.stringify(payload),
+          method: "PATCH", body: JSON.stringify(activityPayload),
         });
+        for (const occurrence of occurrences) {
+          const occurrencePayload = {
+            startsAt: toIso(occurrence.startsAt),
+            endsAt: occurrence.endsAt ? toIso(occurrence.endsAt) : null,
+            status: occurrence.status,
+            notes: occurrence.notes.trim() || null,
+          };
+          if (occurrence.id) {
+            await apiRequest(`admin/activities/${editing.id}/occurrences/${occurrence.id}`, {
+              method: "PATCH", body: JSON.stringify(occurrencePayload),
+            });
+          } else {
+            await apiRequest(`admin/activities/${editing.id}/occurrences`, {
+              method: "POST", body: JSON.stringify(occurrencePayload),
+            });
+          }
+        }
       } else {
-        await apiRequest<Activity>("admin/activities", {
-          method: "POST",
-          body: JSON.stringify({ ...payload, departmentId: form.departmentId }),
-        });
+        const payload = {
+          ...activityPayload,
+          startAt: toIso(occurrences[0].startsAt),
+          endAt: occurrences[0].endsAt ? toIso(occurrences[0].endsAt) : null,
+          occurrences: occurrences.map((item) => ({
+            startsAt: toIso(item.startsAt), endsAt: item.endsAt ? toIso(item.endsAt) : undefined,
+            status: item.status, notes: item.notes.trim() || undefined,
+          })),
+        };
+        await apiRequest<Activity>("admin/activities", { method: "POST", body: JSON.stringify(payload) });
       }
       closeModal();
       setNotice(editing ? "La actividad fue actualizada." : "La actividad fue registrada.");
@@ -291,7 +365,7 @@ export default function ActivitiesPage() {
                 <div className="activity-card-main">
                   <div className="activity-card-heading">
                     <div><span className="activity-department">{activity.department.name}</span><span className={statusClasses[activity.status]}>{statusLabels[activity.status]}</span></div>
-                    <time dateTime={activity.startAt}>{formatDate(activity.startAt)}</time>
+                    <div className="activity-occurrence-list">{(activity.occurrences?.length ? activity.occurrences : [{ id: activity.id, startsAt: activity.startAt, endsAt: activity.endAt, status: activity.status }]).map((occurrence) => <time dateTime={occurrence.startsAt} key={occurrence.id}>{formatDate(occurrence.startsAt)}{occurrence.endsAt ? ` – ${new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit" }).format(new Date(occurrence.endsAt))}` : ""}</time>)}</div>
                   </div>
                   <h3>{activity.title}</h3>
                   {activity.description && <p className="activity-description">{activity.description}</p>}
@@ -325,6 +399,36 @@ export default function ActivitiesPage() {
         )}
       </div>
 
+      {viewing && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setViewing(null); }}>
+          <section className="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="activity-detail-title">
+            <div className="modal-heading">
+              <div><p className="overline">{viewing.department.name}</p><h2 id="activity-detail-title">{viewing.title}</h2><p className="modal-subtitle">{viewing.category || "Actividad"} · {viewing.visibility === "public" ? "Visibilidad pública" : "Uso interno"}</p></div>
+              <button className="modal-close" onClick={() => setViewing(null)} aria-label="Cerrar">×</button>
+            </div>
+            <div className="activity-detail-content">
+              {viewing.description && <p>{viewing.description}</p>}
+              {viewing.location && <p><strong>Lugar:</strong> {viewing.location}</p>}
+              {viewing.responsible && <p><strong>Responsable:</strong> {viewing.responsible.displayName}</p>}
+              <h3>Jornadas</h3>
+              <div className="activity-occurrence-list">
+                {(viewing.occurrences?.length ? viewing.occurrences : [{ id: viewing.id, startsAt: viewing.startAt, endsAt: viewing.endAt, status: viewing.status, notes: null }]).map((occurrence) => (
+                  <article className="occurrence-detail-row" key={occurrence.id}>
+                    <strong>{formatDate(occurrence.startsAt)}{occurrence.endsAt ? ` – ${formatDate(occurrence.endsAt)}` : ""}</strong>
+                    <span className={statusClasses[occurrence.status]}>{statusLabels[occurrence.status]}</span>
+                    {occurrence.notes && <p>{occurrence.notes}</p>}
+                  </article>
+                ))}
+              </div>
+              <div className="modal-actions">
+                <button type="button" className="button button-secondary" onClick={() => setViewing(null)}>Cerrar</button>
+                {viewing.canUpdate && <button type="button" className="button button-primary" onClick={() => { const activity = viewing; setViewing(null); openEdit(activity); }}>Editar actividad</button>}
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
       {modalOpen && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeModal(); }}>
           <section className="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="activity-modal-title">
@@ -349,10 +453,22 @@ export default function ActivitiesPage() {
                 <div><label htmlFor="activity-category">Categoría</label><input id="activity-category" maxLength={80} placeholder="Ej. Encuentro, culto, capacitación" value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} /></div>
                 <div><label htmlFor="activity-location">Lugar</label><input id="activity-location" maxLength={240} value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></div>
               </div>
-              <div className="activity-form-grid">
-                <div><label htmlFor="activity-start">Fecha y hora de inicio</label><input id="activity-start" type="datetime-local" required value={form.startAt} onChange={(event) => setForm({ ...form, startAt: event.target.value })} /></div>
-                <div><label htmlFor="activity-end">Fecha y hora de finalización</label><input id="activity-end" type="datetime-local" value={form.endAt} onChange={(event) => setForm({ ...form, endAt: event.target.value })} /></div>
+              <div className="occurrence-editor">
+                <div className="occurrence-editor-heading">
+                  <div><strong>Jornadas</strong><p className="field-hint">Agregá cada fecha y horario. Podés usar horarios distintos para cada día.</p></div>
+                  <button type="button" className="button button-secondary button-small" onClick={() => setOccurrences((current) => [...current, { startsAt: "", endsAt: "", status: "planned", notes: "" }])}>+ Agregar jornada</button>
+                </div>
+                {occurrences.map((occurrence, index) => (
+                  <div className="activity-form-grid occurrence-row" key={occurrence.id ?? `new-${index}`}>
+                    <div><label htmlFor={`occurrence-start-${index}`}>Jornada {index + 1} · Inicio</label><input id={`occurrence-start-${index}`} type="datetime-local" required value={occurrence.startsAt} onChange={(event) => setOccurrences((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, startsAt: event.target.value } : item))} /></div>
+                    <div><label htmlFor={`occurrence-end-${index}`}>Finalización</label><input id={`occurrence-end-${index}`} type="datetime-local" value={occurrence.endsAt} onChange={(event) => setOccurrences((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, endsAt: event.target.value } : item))} /></div>
+                    <div><label htmlFor={`occurrence-status-${index}`}>Estado</label><select id={`occurrence-status-${index}`} value={occurrence.status} onChange={(event) => setOccurrences((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, status: event.target.value as ActivityStatus } : item))}>{[occurrence.status, ...transitions[occurrence.status]].map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}</select></div>
+                    <div><label htmlFor={`occurrence-notes-${index}`}>Notas de la jornada</label><input id={`occurrence-notes-${index}`} maxLength={2000} value={occurrence.notes} onChange={(event) => setOccurrences((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, notes: event.target.value } : item))} placeholder="Opcional" /></div>
+                    {!occurrence.id && occurrences.length > 1 && <button type="button" className="text-action danger-action occurrence-remove" onClick={() => setOccurrences((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Quitar jornada</button>}
+                  </div>
+                ))}
               </div>
+              {overlapWarnings.length > 0 && <div className="activity-overlap-warning" role="status"><strong>Se detectaron posibles superposiciones</strong><ul>{overlapWarnings.map((warning) => <li key={warning}>{warning}</li>)}</ul><p>Podés guardar igualmente. Revisá las fechas antes de confirmar la actividad.</p></div>}
               <div className="activity-form-grid">
                 <div><label htmlFor="activity-visibility">Visibilidad</label><select id="activity-visibility" value={form.visibility} onChange={(event) => setForm({ ...form, visibility: event.target.value as ActivityVisibility })}>
                   <option value="internal">Interna</option><option value="public">Pública (para publicación futura)</option>

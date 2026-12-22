@@ -8,7 +8,10 @@ import { User } from '../auth/entities/user.entity';
 import { AuthorizationService } from '../authorization/authorization.service';
 import { CreateActivityDto } from './dto/create-activity.dto';
 import { UpdateActivityDto } from './dto/update-activity.dto';
+import { UpdateActivityOccurrenceDto } from './dto/update-activity-occurrence.dto';
+import { CreateActivityOccurrenceDto } from './dto/create-activity-occurrence.dto';
 import { Activity } from './entities/activity.entity';
+import { ActivityOccurrence } from './entities/activity-occurrence.entity';
 import { ActivityStatus } from './enums/activity-status.enum';
 import { ActivityVisibility } from './enums/activity-visibility.enum';
 import { ActivitiesRepository } from './repositories/activities.repository';
@@ -86,7 +89,22 @@ export class ActivitiesService {
       department.id,
     );
 
-    const { startAt, endAt } = this.parseAndValidateDates(dto.startAt, dto.endAt);
+    const occurrenceInputs = dto.occurrences?.length
+      ? dto.occurrences
+      : [{ startsAt: dto.startAt, endsAt: dto.endAt, status: ActivityStatus.PLANNED, notes: undefined }];
+    const occurrences = occurrenceInputs.map((item) => {
+      const startsAt = new Date(item.startsAt);
+      const endsAt = item.endsAt ? new Date(item.endsAt) : null;
+      this.assertDateRange(startsAt, endsAt);
+      return { startsAt, endsAt, status: item.status ?? ActivityStatus.PLANNED, notes: item.notes?.trim() || null };
+    });
+    const uniqueStarts = new Set(occurrences.map((item) => item.startsAt.getTime()));
+    if (uniqueStarts.size !== occurrences.length) {
+      throw new BadRequestException('No puede haber dos jornadas con el mismo horario de inicio.');
+    }
+    occurrences.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+    const startAt = occurrences[0].startsAt;
+    const endAt = occurrences[0].endsAt;
     const responsible = dto.responsibleUserId
       ? await this.repository.findActiveUser(dto.responsibleUserId)
       : null;
@@ -111,7 +129,7 @@ export class ActivitiesService {
       archivedAt: null,
     });
 
-    const saved = await this.repository.save(activity);
+    const saved = await this.repository.saveWithOccurrences(activity, occurrences);
     const complete = await this.repository.findById(saved.id);
     if (!complete) throw new NotFoundException('No se pudo recuperar la actividad creada.');
     return this.toView(complete, actorId);
@@ -158,9 +176,91 @@ export class ActivitiesService {
     }
 
     const saved = await this.repository.save(activity);
+    if ((dto.startAt !== undefined || dto.endAt !== undefined) && activity.occurrences?.length) {
+      const firstOccurrence = [...activity.occurrences].sort(
+        (a, b) => a.startsAt.getTime() - b.startsAt.getTime(),
+      )[0];
+      firstOccurrence.startsAt = activity.startAt;
+      firstOccurrence.endsAt = activity.endAt;
+      await this.repository.saveOccurrence(firstOccurrence);
+    }
     const complete = await this.repository.findById(saved.id);
     if (!complete) throw new NotFoundException('No se pudo recuperar la actividad actualizada.');
     return this.toView(complete, actorId);
+  }
+
+  async addOccurrence(
+    activityId: string,
+    dto: CreateActivityOccurrenceDto,
+    actorId: string,
+  ) {
+    const activity = await this.repository.findById(activityId);
+    if (!activity) throw new NotFoundException('No se encontró la actividad.');
+    await this.authorization.assertPermissions(
+      actorId,
+      ['activities.update'],
+      activity.department.id,
+    );
+    const startsAt = new Date(dto.startsAt);
+    const endsAt = dto.endsAt ? new Date(dto.endsAt) : null;
+    this.assertDateRange(startsAt, endsAt);
+    if (activity.occurrences.some((item) => item.startsAt.getTime() === startsAt.getTime())) {
+      throw new BadRequestException('Ya existe una jornada con ese horario de inicio.');
+    }
+    const occurrence = Object.assign(new ActivityOccurrence(), {
+      id: randomUUID(),
+      activity,
+      startsAt,
+      endsAt,
+      status: dto.status ?? ActivityStatus.PLANNED,
+      notes: dto.notes?.trim() || null,
+    });
+    const saved = await this.repository.saveOccurrence(occurrence);
+    return { id: saved.id, activityId, startsAt: saved.startsAt, endsAt: saved.endsAt, status: saved.status, notes: saved.notes };
+  }
+
+  async updateOccurrence(
+    activityId: string,
+    occurrenceId: string,
+    dto: UpdateActivityOccurrenceDto,
+    actorId: string,
+  ) {
+    const occurrence = await this.repository.findOccurrence(activityId, occurrenceId);
+    if (!occurrence) throw new NotFoundException('No se encontró la jornada de la actividad.');
+    await this.authorization.assertPermissions(
+      actorId,
+      ['activities.update'],
+      occurrence.activity.department.id,
+    );
+
+    const startsAt = dto.startsAt !== undefined ? new Date(dto.startsAt) : occurrence.startsAt;
+    const endsAt = dto.endsAt !== undefined
+      ? (dto.endsAt ? new Date(dto.endsAt) : null)
+      : occurrence.endsAt;
+    this.assertDateRange(startsAt, endsAt);
+    if (dto.startsAt !== undefined) {
+      const duplicate = await this.repository.findOccurrenceAt(activityId, startsAt, occurrenceId);
+      if (duplicate) {
+        throw new BadRequestException('Ya existe otra jornada con ese horario de inicio.');
+      }
+      occurrence.startsAt = startsAt;
+    }
+    if (dto.endsAt !== undefined) occurrence.endsAt = endsAt;
+    if (dto.status !== undefined && dto.status !== occurrence.status) {
+      this.assertStatusTransition(occurrence.status, dto.status);
+      occurrence.status = dto.status;
+    }
+    if (dto.notes !== undefined) occurrence.notes = dto.notes?.trim() || null;
+
+    const saved = await this.repository.saveOccurrence(occurrence);
+    return {
+      id: saved.id,
+      activityId,
+      startsAt: saved.startsAt,
+      endsAt: saved.endsAt,
+      status: saved.status,
+      notes: saved.notes,
+    };
   }
 
   async archive(id: string, actorId: string) {
@@ -233,6 +333,13 @@ export class ActivitiesService {
       category: activity.category,
       startAt: activity.startAt,
       endAt: activity.endAt,
+      occurrences: (activity.occurrences ?? []).map((occurrence) => ({
+        id: occurrence.id,
+        startsAt: occurrence.startsAt,
+        endsAt: occurrence.endsAt,
+        status: occurrence.status,
+        notes: occurrence.notes,
+      })),
       location: activity.location,
       visibility: activity.visibility,
       status: activity.status,

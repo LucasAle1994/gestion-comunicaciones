@@ -1,30 +1,46 @@
-# Plataforma digital institucional
+# Gestión de Comunicaciones
 
-Monorepositorio para la web pública y el panel administrativo de Comunicaciones.
+Aplicación privada para organizar el trabajo del Ministerio de Comunicaciones. Este repositorio contiene únicamente el sistema interno; la web institucional pública se desarrolla en un repositorio independiente.
+
+## Alcance
+
+- Recibir y administrar solicitudes de difusión enviadas por departamentos y ministerios.
+- Revisar, aprobar, rechazar y dar seguimiento a las solicitudes.
+- Solicitar por separado la publicación de una actividad en la web institucional.
+- Mantener un estado editorial independiente: pendiente de aprobación, aprobada, rechazada o publicada.
+- Consultar una cola autenticada con contenido aprobado y campos públicos mínimos, sin datos de contacto ni notas internas.
+- Organizar actividades y sus jornadas, responsables, estados y observaciones.
+- Planificar eventos y consultar una agenda compartida.
+- Programar recordatorios personales y recibir notificaciones internas.
+- Administrar departamentos, usuarios y permisos.
+
+Las solicitudes aprobadas quedan disponibles en una cola interna autenticada (`GET /api/v1/admin/diffusion-requests/website-publication-queue`) con un contrato de datos públicos mínimo. La web institucional todavía no consume esa cola: la integración entre repositorios requerirá definir autenticación servidor a servidor y registrar la publicación externa. La aprobación en este sistema no implica publicación automática.
 
 ## Aplicaciones
 
-- `frontend/`: Next.js, React, TypeScript y Tailwind CSS.
+- `frontend/`: Next.js, React y TypeScript.
 - `backend/`: NestJS, PostgreSQL y TypeORM.
-- `docs/`: arquitectura y decisiones técnicas.
+- `docs/`: documentación técnica y decisiones de arquitectura.
 
-Cada aplicación mantiene su propio `package.json`, dependencias y `package-lock.json`. Se utiliza npm en ambas; no se agrega un gestor de monorepo.
+Cada aplicación mantiene su propio `package.json`, dependencias y `package-lock.json`.
 
 ## Requisitos
 
-- Node.js 24.15 o superior (recomendado: 24.22.3).
-- npm incluido con Node.js.
-- PostgreSQL para ejecutar la API.
+- Node.js 24.x.
+- npm.
+- PostgreSQL.
 
 ## Instalación
 
-En dos terminales, una por aplicación:
+En una terminal para el frontend:
 
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev -- --port 3001
 ```
+
+En otra terminal para el backend:
 
 ```bash
 cd backend
@@ -34,35 +50,34 @@ npm install
 npm run start:dev
 ```
 
-Frontend: http://localhost:3001 (iniciar con `npm run dev -- --port 3001`).
-API: http://localhost:3000/api/v1/health.
-Swagger: http://localhost:3000/api/docs cuando `SWAGGER_ENABLED=true`.
+- Panel: http://localhost:3001/ingresar
+- API: http://localhost:3000/api/v1/health
+- Swagger: http://localhost:3000/api/docs cuando `SWAGGER_ENABLED=true`
 
 ## Verificaciones
 
+Frontend:
+
 ```bash
-# En frontend/
 npm run lint
 npm run typecheck
 npm run build
+```
 
-# En backend/
+Backend:
+
+```bash
 npm run lint
 npm run typecheck
 npm test
 npm run build
 ```
 
-## Estado técnico
+## Criterios del proyecto
 
-La base de Next.js y NestJS está inicializada. El endpoint de salud es la primera ruta técnica de la API. Todavía no se cargaron datos ni contenidos institucionales reales y no se habilitaron formularios públicos, autenticación ni paneles operativos.
-
-No publicar información doctrinal, histórica, nombres, imágenes, datos de contacto, horarios o ubicaciones sin aprobación expresa del responsable institucional y, cuando corresponda, revisión pastoral.
-
-## Git
-
-- `main`: versión estable.
-- `develop`: integración.
-- `feature/*`, `fix/*`, `chore/*`: ramas de trabajo.
-
-Los cambios se integran mediante revisión. No se realizan merges automáticos a `main`.
+- Acceso privado mediante autenticación y permisos.
+- Las solicitudes de difusión mantienen su propio flujo de aprobación.
+- Las actividades y sus jornadas no se duplican como eventos independientes.
+- La información aprobada se prepara para una futura integración con la web pública, que no forma parte de este repositorio.
+- Las migraciones se revisan y validan antes de ejecutarse en una base de datos real.
+- Los cambios se integran mediante Pull Request y revisión; no se realizan merges automáticos.

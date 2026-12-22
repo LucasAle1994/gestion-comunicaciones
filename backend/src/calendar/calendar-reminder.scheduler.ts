@@ -33,15 +33,18 @@ export class CalendarReminderScheduler implements OnModuleInit, OnModuleDestroy 
         const remindersRepository = manager.getRepository(CalendarEventReminder);
         const dueReminders = await remindersRepository
           .createQueryBuilder('reminder')
-          .innerJoinAndSelect('reminder.event', 'event')
+          .leftJoinAndSelect('reminder.event', 'event')
+          .leftJoinAndSelect('reminder.occurrence', 'occurrence')
+          .leftJoinAndSelect('occurrence.activity', 'activity')
           .innerJoinAndSelect('reminder.recipient', 'recipient')
           .where('recipient.isActive = true')
           .andWhere('reminder.status = :status', { status: 'scheduled' })
           .andWhere('reminder.sentAt IS NULL')
           .andWhere('reminder.scheduledAt <= :now', { now })
-          .andWhere('event.status = :eventStatus', { eventStatus: CalendarEventStatus.SCHEDULED })
-          .andWhere('event.archivedAt IS NULL')
-          .andWhere('reminder.scheduledAt < event.startsAt')
+          .andWhere(
+            '((event.id IS NOT NULL AND event.status = :eventStatus AND event.archivedAt IS NULL AND reminder.scheduledAt < event.startsAt) OR (occurrence.id IS NOT NULL AND occurrence.status IN (:...occurrenceStatuses) AND activity.archivedAt IS NULL AND reminder.scheduledAt < occurrence.startsAt))',
+            { eventStatus: CalendarEventStatus.SCHEDULED, occurrenceStatuses: ['planned', 'confirmed'] },
+          )
           .orderBy('reminder.scheduledAt', 'ASC')
           .take(100)
           .setLock('pessimistic_write')
@@ -55,9 +58,10 @@ export class CalendarReminderScheduler implements OnModuleInit, OnModuleDestroy 
             id: randomUUID(),
             recipient: reminder.recipient,
             event: reminder.event,
+            occurrence: reminder.occurrence,
             reminder,
-            title: 'Recordatorio de calendario',
-            message: `El evento "${reminder.event.title}" está próximo.`,
+            title: reminder.occurrence ? 'Recordatorio de actividad' : 'Recordatorio de calendario',
+            message: `La actividad o evento "${reminder.event?.title ?? reminder.occurrence?.activity.title}" está próximo.`,
             readAt: null,
           });
           await notifications.save(notification);

@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 import { User } from '../../auth/entities/user.entity';
 import { Activity } from '../../activities/entities/activity.entity';
+import { ActivityOccurrence } from '../../activities/entities/activity-occurrence.entity';
 import { DiffusionRequest } from '../../diffusion-requests/entities/diffusion-request.entity';
 import { CalendarEvent } from '../entities/calendar-event.entity';
 import { CalendarEventReminder } from '../entities/calendar-event-reminder.entity';
@@ -21,6 +22,8 @@ export class CalendarRepository {
     private readonly users: Repository<User>,
     @InjectRepository(Activity)
     private readonly activities: Repository<Activity>,
+    @InjectRepository(ActivityOccurrence)
+    private readonly occurrences: Repository<ActivityOccurrence>,
     @InjectRepository(DiffusionRequest)
     private readonly requests: Repository<DiffusionRequest>,
   ) {}
@@ -34,6 +37,14 @@ export class CalendarRepository {
         diffusionRequest: { department: true },
       },
       order: { startsAt: 'ASC', createdAt: 'DESC' },
+    });
+  }
+
+  listActivityOccurrences(): Promise<ActivityOccurrence[]> {
+    return this.occurrences.find({
+      where: { activity: { archivedAt: IsNull() } },
+      relations: { activity: { department: true, createdBy: true } },
+      order: { startsAt: 'ASC' },
     });
   }
 
@@ -79,15 +90,23 @@ export class CalendarRepository {
           activity: { department: true },
           diffusionRequest: { department: true },
         },
+        occurrence: { activity: { department: true, createdBy: true } },
       },
       order: { scheduledAt: 'ASC' },
+    });
+  }
+
+  findOccurrence(id: string): Promise<ActivityOccurrence | null> {
+    return this.occurrences.findOne({
+      where: { id, activity: { archivedAt: IsNull() } },
+      relations: { activity: { department: true, createdBy: true } },
     });
   }
 
   findReminder(id: string): Promise<CalendarEventReminder | null> {
     return this.reminders.findOne({
       where: { id },
-      relations: { recipient: true, event: true },
+      relations: { recipient: true, event: true, occurrence: { activity: { department: true, createdBy: true } } },
     });
   }
 
@@ -98,7 +117,7 @@ export class CalendarRepository {
   listUserNotifications(userId: string): Promise<CalendarNotification[]> {
     return this.notifications.find({
       where: { recipient: { id: userId } },
-      relations: { event: true },
+      relations: { event: true, occurrence: { activity: true } },
       order: { createdAt: 'DESC' },
       take: 50,
     });

@@ -14,6 +14,7 @@ describe('CalendarReminderScheduler', () => {
   beforeEach(() => {
     reminder = {
       id: 'reminder-id',
+      occurrence: null,
       event: {
         id: 'event-id',
         title: 'Campaña de salud',
@@ -29,6 +30,7 @@ describe('CalendarReminderScheduler', () => {
     };
     queryBuilder = {
       innerJoinAndSelect: vi.fn().mockReturnThis(),
+      leftJoinAndSelect: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
       andWhere: vi.fn().mockReturnThis(),
       orderBy: vi.fn().mockReturnThis(),

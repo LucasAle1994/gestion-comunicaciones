@@ -8,11 +8,11 @@ export default function AdminHomePage() {
   return (
     <section className="dashboard-page">
       <div className="dashboard-heading">
-        <div><p className="overline">Panel de trabajo</p><h1>Inicio</h1><p className="page-description">Espacio de organización y seguimiento del Ministerio de Comunicaciones.</p></div>
-        <span className="dashboard-label">Plataforma interna</span>
+        <div><p className="overline">Panel de trabajo</p><h1>Inicio</h1><p className="page-description">Resumen del trabajo y accesos principales.</p></div>
+        
       </div>
       <section className="dashboard-welcome" aria-labelledby="welcome-title">
-        <div><p className="dashboard-kicker">ORGANIZACIÓN Y COMUNICACIÓN</p><h2 id="welcome-title">Bienvenido al panel institucional</h2><p>Un espacio privado para organizar el trabajo de Comunicaciones, coordinar con los departamentos y llevar el seguimiento de cada tarea.</p></div>
+        <div><p className="dashboard-kicker">GESTIÓN DE COMUNICACIONES</p><h2 id="welcome-title">Organizá el trabajo del equipo</h2><p>Consultá las actividades, revisá solicitudes y mantené la agenda al día desde un solo lugar.</p></div>
         <div className="welcome-mark" aria-hidden="true">IC</div>
       </section>
       <div className="dashboard-section-heading"><h2>Áreas de trabajo</h2><p>Accedé a los módulos disponibles para organizar el trabajo del ministerio.</p></div>
@@ -24,7 +24,7 @@ export default function AdminHomePage() {
         {modules.map((module) => <article className="module-card" key={module.title}><div className="module-card-top"><span className="module-icon" aria-hidden="true">{module.icon}</span><span className="module-status">{module.status}</span></div><h3>{module.title}</h3><p>{module.description}</p></article>)}
         <article className="module-card module-card-active"><div className="module-card-top"><span className="module-icon" aria-hidden="true">♙</span><span className="module-status module-status-ready">Disponible</span></div><h3>Usuarios y permisos</h3><p>Administración de cuentas y accesos de quienes colaboran con Comunicaciones.</p><Link className="module-link" href="/admin/usuarios">Ir a usuarios <span aria-hidden="true">→</span></Link></article>
       </div>
-      <p className="dashboard-footnote">El panel es de uso interno. Los departamentos no ingresan ni administran información en esta plataforma.</p>
+      <p className="dashboard-footnote">Uso interno del equipo de Comunicaciones.</p>
     </section>
   );
 }

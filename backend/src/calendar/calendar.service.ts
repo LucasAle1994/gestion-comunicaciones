@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { User } from '../auth/entities/user.entity';
+import { ActivityOccurrence } from '../activities/entities/activity-occurrence.entity';
 import { AuthorizationService } from '../authorization/authorization.service';
 import { CreateCalendarEventDto } from './dto/create-calendar-event.dto';
 import { CreateCalendarReminderDto } from './dto/create-calendar-reminder.dto';
@@ -22,12 +23,27 @@ export class CalendarService {
   ) {}
 
   async listEvents(actorId: string) {
-    const events = await this.repository.listEvents();
-    const visible: CalendarEvent[] = [];
+    const [events, occurrences] = await Promise.all([
+      this.repository.listEvents(),
+      this.repository.listActivityOccurrences(),
+    ]);
+    const visibleEvents: CalendarEvent[] = [];
     for (const event of events) {
-      if (await this.canReadEvent(event, actorId)) visible.push(event);
+      // Activity dates now come from their occurrences, not manually linked calendar rows.
+      if (!event.activity && await this.canReadEvent(event, actorId)) visibleEvents.push(event);
     }
-    return visible.map((event) => this.toEventView(event));
+    const visibleOccurrences: ActivityOccurrence[] = [];
+    for (const occurrence of occurrences) {
+      if (await this.authorization.hasPermissions(
+        actorId,
+        ['calendar.read'],
+        occurrence.activity.department.id,
+      )) visibleOccurrences.push(occurrence);
+    }
+    return [
+      ...visibleEvents.map((event) => this.toEventView(event)),
+      ...visibleOccurrences.map((occurrence) => this.toOccurrenceView(occurrence)),
+    ].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   }
 
   async getEvent(id: string, actorId: string) {
@@ -143,10 +159,19 @@ export class CalendarService {
       status: 'scheduled' | 'cancelled';
     }[] = [];
     for (const reminder of reminders) {
-      if (await this.canReadEvent(reminder.event, actorId)) {
+      if (reminder.event && await this.canReadEvent(reminder.event, actorId)) {
         visible.push({
           id: reminder.id,
           event: { id: reminder.event.id, title: reminder.event.title, startsAt: reminder.event.startsAt },
+          scheduledAt: reminder.scheduledAt,
+          status: reminder.status,
+        });
+      } else if (reminder.occurrence && await this.authorization.hasPermissions(
+        actorId, ['calendar.read'], reminder.occurrence.activity.department.id,
+      )) {
+        visible.push({
+          id: reminder.id,
+          event: { id: reminder.occurrence.id, title: reminder.occurrence.activity.title, startsAt: reminder.occurrence.startsAt },
           scheduledAt: reminder.scheduledAt,
           status: reminder.status,
         });
@@ -163,11 +188,11 @@ export class CalendarService {
       message: notification.message,
       readAt: notification.readAt,
       createdAt: notification.createdAt,
-      event: {
-        id: notification.event.id,
-        title: notification.event.title,
-        startsAt: notification.event.startsAt,
-      },
+      event: notification.event
+        ? { id: notification.event.id, title: notification.event.title, startsAt: notification.event.startsAt }
+        : notification.occurrence
+          ? { id: notification.occurrence.id, title: notification.occurrence.activity.title, startsAt: notification.occurrence.startsAt }
+          : null,
     }));
   }
 
@@ -202,6 +227,7 @@ export class CalendarService {
     const reminder = Object.assign(new CalendarEventReminder(), {
       id: randomUUID(),
       event,
+      occurrence: null,
       recipient: { id: actorId } as User,
       scheduledAt,
       status: 'scheduled' as const,
@@ -210,6 +236,38 @@ export class CalendarService {
     });
     const saved = await this.repository.saveReminder(reminder);
     return { id: saved.id, eventId: event.id, scheduledAt: saved.scheduledAt, status: saved.status };
+  }
+
+  async createMyOccurrenceReminder(occurrenceId: string, dto: CreateCalendarReminderDto, actorId: string) {
+    const occurrence = await this.repository.findOccurrence(occurrenceId);
+    if (!occurrence || !(await this.authorization.hasPermissions(
+      actorId, ['calendar.read'], occurrence.activity.department.id,
+    ))) {
+      throw new NotFoundException('No se encontró la jornada del calendario.');
+    }
+    if (!['planned', 'confirmed'].includes(occurrence.status)) {
+      throw new BadRequestException('Sólo se pueden programar recordatorios para jornadas pendientes.');
+    }
+    const scheduledAt = new Date(dto.scheduledAt);
+    if (Number.isNaN(scheduledAt.getTime()) || scheduledAt <= new Date()) {
+      throw new BadRequestException('El recordatorio debe programarse para una fecha futura válida.');
+    }
+    if (scheduledAt >= occurrence.startsAt) {
+      throw new BadRequestException('El recordatorio debe programarse antes del inicio de la jornada.');
+    }
+
+    const reminder = Object.assign(new CalendarEventReminder(), {
+      id: randomUUID(),
+      event: null,
+      occurrence,
+      recipient: { id: actorId } as User,
+      scheduledAt,
+      status: 'scheduled' as const,
+      cancelledAt: null,
+      sentAt: null,
+    });
+    const saved = await this.repository.saveReminder(reminder);
+    return { id: saved.id, occurrenceId: occurrence.id, scheduledAt: saved.scheduledAt, status: saved.status };
   }
 
   async cancelMyReminder(id: string, actorId: string) {
@@ -224,6 +282,31 @@ export class CalendarService {
     reminder.cancelledAt = new Date();
     await this.repository.saveReminder(reminder);
     return { id: reminder.id, cancelled: true };
+  }
+
+  private toOccurrenceView(occurrence: ActivityOccurrence) {
+    const activity = occurrence.activity;
+    return {
+      id: occurrence.id,
+      title: activity.title,
+      description: activity.description,
+      startsAt: occurrence.startsAt,
+      endsAt: occurrence.endsAt,
+      allDay: false,
+      location: activity.location,
+      category: activity.category,
+      status: occurrence.status,
+      source: {
+        type: 'activity',
+        id: activity.id,
+        occurrenceId: occurrence.id,
+        title: activity.title,
+        department: { id: activity.department.id, name: activity.department.name },
+      },
+      createdBy: { id: activity.createdBy.id, displayName: activity.createdBy.displayName },
+      createdAt: occurrence.createdAt,
+      updatedAt: occurrence.updatedAt,
+    };
   }
 
   private async canReadEvent(event: CalendarEvent, actorId: string): Promise<boolean> {

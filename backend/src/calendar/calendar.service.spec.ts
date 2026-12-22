@@ -9,6 +9,7 @@ describe('CalendarService', () => {
   let repository: {
     listEvents: ReturnType<typeof vi.fn>;
     findEvent: ReturnType<typeof vi.fn>;
+    findOccurrence: ReturnType<typeof vi.fn>;
     findActivity: ReturnType<typeof vi.fn>;
     findDiffusionRequest: ReturnType<typeof vi.fn>;
     findActiveUser: ReturnType<typeof vi.fn>;
@@ -23,6 +24,7 @@ describe('CalendarService', () => {
     repository = {
       listEvents: vi.fn(),
       findEvent: vi.fn(),
+      findOccurrence: vi.fn(),
       findActivity: vi.fn(),
       findDiffusionRequest: vi.fn(),
       findActiveUser: vi.fn(),
@@ -39,6 +41,32 @@ describe('CalendarService', () => {
       repository as unknown as CalendarRepository,
       authorization as unknown as AuthorizationService,
     );
+  });
+
+  it('creates a personal reminder directly for an activity occurrence', async () => {
+    const startsAt = new Date(Date.now() + 60 * 60 * 1000);
+    const scheduledAt = new Date(Date.now() + 30 * 60 * 1000);
+    const occurrence = {
+      id: 'occurrence-id',
+      startsAt,
+      status: 'confirmed',
+      activity: { title: 'Semana de oración', department: { id: 'department-id' } },
+    };
+    repository.findOccurrence.mockResolvedValue(occurrence);
+    repository.saveReminder.mockImplementation(async (value) => value);
+
+    const result = await service.createMyOccurrenceReminder(
+      'occurrence-id',
+      { scheduledAt: scheduledAt.toISOString() },
+      'user-id',
+    );
+
+    expect(repository.saveReminder).toHaveBeenCalledWith(expect.objectContaining({
+      event: null,
+      occurrence,
+      recipient: { id: 'user-id' },
+    }));
+    expect(result).toEqual(expect.objectContaining({ occurrenceId: 'occurrence-id', status: 'scheduled' }));
   });
 
   it('requires calendar.manage to create events', async () => {

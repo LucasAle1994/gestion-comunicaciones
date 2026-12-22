@@ -1,6 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsDateString,
+  IsArray,
+  ArrayMinSize,
+  ValidateNested,
   IsEnum,
   IsOptional,
   IsString,
@@ -9,6 +12,8 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { CreateActivityOccurrenceDto } from './create-activity-occurrence.dto';
 import { ActivityVisibility } from '../enums/activity-visibility.enum';
 
 export class CreateActivityDto {
@@ -43,6 +48,14 @@ export class CreateActivityDto {
   @IsOptional()
   @IsDateString()
   endAt?: string;
+
+  @ApiPropertyOptional({ type: () => [CreateActivityOccurrenceDto], description: 'Jornadas. Si se omite, se genera una jornada con startAt/endAt.' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CreateActivityOccurrenceDto)
+  occurrences?: CreateActivityOccurrenceDto[];
 
   @ApiPropertyOptional({ example: 'Salón principal' })
   @IsOptional()

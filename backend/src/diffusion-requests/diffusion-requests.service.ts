@@ -115,6 +115,13 @@ export class DiffusionRequestsService {
       department.id,
     );
 
+    if (dto.publishToWebsite && !dto.openToPublic) {
+      throw new BadRequestException('Solo se puede solicitar publicación web para actividades abiertas al público.');
+    }
+    if (dto.publishToWebsite && !dto.publicationText?.trim()) {
+      throw new BadRequestException('Completá el texto de publicación antes de solicitar su publicación en la web.');
+    }
+
     const request = Object.assign(new DiffusionRequest(), {
       id: randomUUID(),
       department,
@@ -132,6 +139,12 @@ export class DiffusionRequestsService {
       targetAudience: dto.targetAudience.trim(),
       openToPublic: dto.openToPublic,
       publicationText: dto.publicationText?.trim() || null,
+      publishToWebsite: dto.publishToWebsite ?? false,
+      publicationStatus: dto.publishToWebsite ? 'pending_approval' : 'not_requested',
+      publicationApprovedAt: null,
+      publicationApprovedBy: null,
+      publishedAt: null,
+      externalPublicationId: null,
       requiredInformation: dto.requiredInformation?.trim() || null,
       requestType: dto.requestType,
       desiredDate: dto.desiredDate ?? null,
@@ -144,6 +157,57 @@ export class DiffusionRequestsService {
     if (!complete) throw new NotFoundException('No se pudo recuperar la solicitud creada.');
     const canManageAll = await this.canManageAll(actorId);
     return this.toView(complete, actorId, canManageAll);
+  }
+
+  async listWebsitePublicationQueue(actorId: string) {
+    await this.authorization.assertPermissions(actorId, ['diffusion_requests.triage']);
+    const requests = await this.repository.findWebsitePublicationQueue();
+    return requests.map((request) => ({
+      id: request.id,
+      title: request.title,
+      publicationText: request.publicationText,
+      publishToWebsite: request.publishToWebsite,
+      publicationStatus: request.publicationStatus,
+      publicationApprovedAt: request.publicationApprovedAt,
+      publishedAt: request.publishedAt,
+      eventDate: request.eventDate,
+      eventTime: request.eventTime,
+      location: request.location,
+      targetAudience: request.targetAudience,
+      department: { name: request.department.name },
+    }));
+  }
+
+  async decideWebsitePublication(id: string, approved: boolean, actorId: string) {
+    await this.authorization.assertPermissions(actorId, ['diffusion_requests.triage']);
+    const request = await this.repository.findById(id);
+    if (!request) throw new NotFoundException('No se encontró la solicitud.');
+    if (!request.publishToWebsite || request.publicationStatus !== 'pending_approval') {
+      throw new BadRequestException('La solicitud no está pendiente de aprobación para la web institucional.');
+    }
+    if (!request.openToPublic || !request.publicationText?.trim()) {
+      throw new BadRequestException('La solicitud no tiene contenido público suficiente para aprobarse.');
+    }
+
+    request.publicationStatus = approved ? 'approved' : 'rejected';
+    request.publicationApprovedAt = approved ? new Date() : null;
+    request.publicationApprovedBy = approved ? ({ id: actorId } as User) : null;
+    const decision = approved ? 'aprobada' : 'rechazada';
+    const saved = await this.repository.saveRequestAndUpdate(
+      request,
+      Object.assign(new DiffusionRequestUpdate(), {
+        id: randomUUID(),
+        request,
+        createdBy: { id: actorId } as User,
+        type: 'publication_decision',
+        message: 'Publicación para la web institucional ' + decision + '.',
+        previousStatus: null,
+        newStatus: null,
+      }),
+    );
+    const complete = await this.repository.findById(saved.id);
+    if (!complete) throw new NotFoundException('No se pudo recuperar la solicitud actualizada.');
+    return this.toView(complete, actorId, true);
   }
 
   async uploadAttachments(id: string, files: UploadedDiffusionFile[], actorId: string) {
@@ -374,6 +438,11 @@ export class DiffusionRequestsService {
       targetAudience: request.targetAudience,
       openToPublic: request.openToPublic,
       publicationText: request.publicationText,
+      publishToWebsite: request.publishToWebsite,
+      publicationStatus: request.publicationStatus,
+      publicationApprovedAt: request.publicationApprovedAt,
+      publishedAt: request.publishedAt,
+      canManagePublication: canManageAll,
       requiredInformation: request.requiredInformation,
       requestType: request.requestType,
       desiredDate: request.desiredDate,
